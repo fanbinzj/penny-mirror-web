@@ -1,32 +1,42 @@
 import type { Metadata } from "next";
-import { getTranslations } from "next-intl/server";
+import { getLocale } from "next-intl/server";
+import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { PlaceholderPage } from "@/components/layout/placeholder-page";
+import { StockSkeleton, StockView } from "@/components/stock/stock-view";
+import { getFeaturedTickers, getStockDetail } from "@/lib/api/stock";
+import { normalizeTicker } from "@/lib/tickers";
 
 type Props = PageProps<"/[locale]/stock/[ticker]">;
 
-const tickerOf = async (params: Props["params"]) => decodeURIComponent((await params).ticker).toUpperCase();
+/** Today's top movers are built ahead of time; any other ticker is rendered on its first visit and then cached. */
+export async function generateStaticParams() {
+  return (await getFeaturedTickers()).map((ticker) => ({ ticker }));
+}
+
+async function tickerOf(params: Props["params"]) {
+  return normalizeTicker(decodeURIComponent((await params).ticker));
+}
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  return { title: await tickerOf(params) };
+  const symbol = await tickerOf(params);
+  if (!symbol) return {};
+  const detail = await getStockDetail(await getLocale(), symbol);
+  return { title: detail ? `${symbol} ${detail.profile.name}` : symbol };
 }
 
 export default function StockPage({ params }: Props) {
-  // Any ticker can be requested, so the param is read inside a Suspense boundary.
+  // The ticker is read inside the boundary, so a stock that was not prerendered gets the skeleton at once.
   return (
-    <Suspense fallback={<main className="flex-1" />}>
-      <StockPlaceholder params={params} />
+    <Suspense fallback={<StockSkeleton />}>
+      <StockContent params={params} />
     </Suspense>
   );
 }
 
-async function StockPlaceholder({ params }: Pick<Props, "params">) {
-  const t = await getTranslations("Placeholder");
-  return (
-    <PlaceholderPage
-      title={t("stockTitle", { ticker: await tickerOf(params) })}
-      body={t("stockBody")}
-      backLabel={t("backHome")}
-    />
-  );
+async function StockContent({ params }: Pick<Props, "params">) {
+  const symbol = await tickerOf(params);
+  if (!symbol) notFound();
+  const detail = await getStockDetail(await getLocale(), symbol);
+  if (!detail) notFound();
+  return <StockView detail={detail} />;
 }

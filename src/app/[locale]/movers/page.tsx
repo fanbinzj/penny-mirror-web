@@ -1,13 +1,20 @@
 import type { Metadata } from "next";
-import { getTranslations } from "next-intl/server";
-import { PlaceholderPage } from "@/components/layout/placeholder-page";
+import { getLocale, getTranslations } from "next-intl/server";
+import { MoversBoard } from "@/components/movers/movers-board";
+import { getMoversDay } from "@/lib/api/movers";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations("Placeholder");
-  return { title: t("moversTitle") };
+  const t = await getTranslations("Movers");
+  return { title: t("title") };
 }
 
 export default async function MoversPage() {
-  const t = await getTranslations("Placeholder");
-  return <PlaceholderPage title={t("moversTitle")} body={t("moversBody")} backLabel={t("backHome")} />;
+  const day = await getMoversDay(await getLocale());
+  if (!day) throw new Error("the latest trading day has no boards");
+
+  return (
+    <main className="mx-auto w-full max-w-[1448px] flex-1 px-6 pt-7 pb-6">
+      <MoversBoard initialDay={day} renderedAt={day.generatedAt} />
+    </main>
+  );
 }

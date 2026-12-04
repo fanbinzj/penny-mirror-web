@@ -21,9 +21,18 @@ export function formatScore(value: number): string {
   return `${value > 0 ? "+" : MINUS}${Math.abs(value)}`;
 }
 
-/** "$2.47"; sub-dime prices keep four decimals. */
+/** "$2.47"; sub-dime prices keep up to four decimals ("$0.0412", but "$0.07"). */
 export function formatPrice(value: number): string {
-  return `$${value.toFixed(value < 0.1 ? 4 : 2)}`;
+  if (value === 0 || value >= 0.1) return `$${value.toFixed(2)}`;
+  // Four decimals, less up to two trailing zeros, so there are always at least two.
+  return `$${value.toFixed(4).replace(/0{1,2}$/, "")}`;
+}
+
+/** A price change: "+0.90", "−0.0012" (four decimals when the price it belongs to is under a dime). */
+export function formatSignedPrice(value: number, price?: number): string {
+  const magnitude = Math.abs(value).toFixed(price !== undefined && price < 0.1 ? 4 : 2);
+  if (Number(magnitude) === 0) return magnitude;
+  return `${value > 0 ? "+" : MINUS}${magnitude}`;
 }
 
 /** "2.6×". */
@@ -42,6 +51,24 @@ export function formatCompactUsd(value: number, locale: Locale): string {
     compactFormats.set(locale, format);
   }
   return `$${format.format(value)}`;
+}
+
+/** A signed dollar amount, such as a net loss: "−$680万" / "−$6.8M". */
+export function formatSignedCompactUsd(value: number, locale: Locale): string {
+  const magnitude = formatCompactUsd(Math.abs(value), locale);
+  return value < 0 ? `${MINUS}${magnitude}` : `+${magnitude}`;
+}
+
+const shareFormats = new Map<Locale, Intl.NumberFormat>();
+
+/** Share counts in the reader's convention: "3410万" / "1.71亿" in Chinese, "34.1M" / "171M" in English. */
+export function formatCompactNumber(value: number, locale: Locale): string {
+  let format = shareFormats.get(locale);
+  if (!format) {
+    format = new Intl.NumberFormat(LANGUAGE_TAGS[locale], { notation: "compact", maximumSignificantDigits: 3 });
+    shareFormats.set(locale, format);
+  }
+  return format.format(value);
 }
 
 /** "1,204". */

@@ -4,8 +4,7 @@ import { useTranslations } from "next-intl";
 import type { FormEvent } from "react";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { useRouter } from "@/i18n/navigation";
-
-const TICKER = /^[A-Za-z][A-Za-z0-9.-]{0,9}$/;
+import { normalizeTicker } from "@/lib/tickers";
 
 /** Ticker search: a symbol opens its stock page. Company-name search needs the backend and comes later. */
 export function HeaderSearch() {
@@ -14,8 +13,8 @@ export function HeaderSearch() {
 
   function openStock(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const query = String(new FormData(event.currentTarget).get("q") ?? "").trim();
-    if (TICKER.test(query)) router.push(`/stock/${query.toUpperCase()}`);
+    const ticker = normalizeTicker(String(new FormData(event.currentTarget).get("q") ?? ""));
+    if (ticker) router.push(`/stock/${ticker}`);
   }
 
   return (

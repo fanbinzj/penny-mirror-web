@@ -1,4 +1,4 @@
-import { isEarlyClose, isMarketHoliday } from "./calendar";
+import { isEarlyClose, isMarketHoliday, isTradingDay, previousTradingDay } from "./calendar";
 
 export const ET_TIME_ZONE = "America/New_York";
 
@@ -79,4 +79,39 @@ let localClock: Intl.DateTimeFormat | undefined;
 export function formatLocalClock(instant: Date): string {
   localClock ??= new Intl.DateTimeFormat("en-US", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   return localClock.format(instant);
+}
+
+/**
+ * The trading day whose boards are the latest at an instant: today once pre-market has opened,
+ * otherwise the previous trading day.
+ */
+export function latestTradeDate(instant: Date): string {
+  const { date, minutes } = etWallClock(instant);
+  return isTradingDay(date) && minutes >= PRE_MARKET_OPEN ? date : previousTradingDay(date);
+}
+
+/** Minutes after midnight in New York at which a session opens and closes on a trading date. */
+export function sessionHours(session: TradingSession, isoDate: string): { open: number; close: number } {
+  const close = isEarlyClose(isoDate) ? EARLY_CLOSE : REGULAR_CLOSE;
+  if (session === "pre") return { open: PRE_MARKET_OPEN, close: REGULAR_OPEN };
+  if (session === "regular") return { open: REGULAR_OPEN, close };
+  return { open: close, close: close + LATE_TRADING };
+}
+
+/** The instant a New York wall-clock time (minutes after midnight) occurs on a date. */
+export function etInstant(isoDate: string, minutes: number): Date {
+  // Start from the UTC reading and correct by the zone offset found there; a second pass covers DST changes.
+  let guess = Date.UTC(
+    Number(isoDate.slice(0, 4)),
+    Number(isoDate.slice(5, 7)) - 1,
+    Number(isoDate.slice(8, 10)),
+    0,
+    minutes,
+  );
+  for (let i = 0; i < 2; i++) {
+    const seen = etWallClock(new Date(guess));
+    const dayShift = seen.date === isoDate ? 0 : seen.date < isoDate ? 1440 : -1440;
+    guess += (minutes - seen.minutes - dayShift) * 60_000;
+  }
+  return new Date(guess);
 }

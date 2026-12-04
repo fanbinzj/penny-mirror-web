@@ -36,11 +36,11 @@ export function useClientMinute(): Date | null {
 const ignoreChanges = () => () => {};
 
 function readPhaseOverride(): MarketPhase | null {
-  const value = new URLSearchParams(window.location.search).get("session");
+  const value = new URLSearchParams(window.location.search).get("phase");
   return isMarketPhase(value) ? value : null;
 }
 
-/** Development only: `?session=pre|regular|post|closed` previews the movers board in any market phase. */
+/** Development only: `?phase=pre|regular|post|closed` previews the movers boards in any market phase. */
 export function useDevPhaseOverride(): MarketPhase | null {
   return useSyncExternalStore(
     ignoreChanges,

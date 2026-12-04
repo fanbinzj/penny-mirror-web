@@ -1,25 +1,34 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { useLocalStore } from "@/hooks/use-local-store";
+import { useClientMinute } from "@/hooks/use-market-clock";
 import { Link } from "@/i18n/navigation";
 import type { VoteLeader, VotePoll } from "@/lib/api/types";
 import { formatCount, formatPercent, formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { tallyVotes, type VoteSide } from "@/lib/votes";
+import { latestTradeDate } from "@/lib/market/session";
+import { picksFor, savePick, tallyVotes, votePicksStore, type VoteSide } from "@/lib/votes";
 import { SectionHeading } from "./section-heading";
 
 /**
  * 猜涨跌: will today's close be above or below the current price?
- * Picks are kept in the page for now; saving them needs sign-in and the backend.
+ * Picks are kept in the browser for now (shared with the stock pages); saving them needs sign-in and the backend.
  */
 export function VotesSection({ polls, leaders }: { polls: VotePoll[]; leaders: VoteLeader[] }) {
   const t = useTranslations("Votes");
   const locale = useLocale();
-  const [picks, setPicks] = useState<Record<string, VoteSide>>({});
+  const now = useClientMinute();
+  const saved = useLocalStore(votePicksStore);
+  // Picks count for one trading day; the reader's day is only known in the browser.
+  const tradeDate = now ? latestTradeDate(now) : null;
+  const picks = tradeDate ? picksFor(saved, tradeDate) : {};
 
-  const pick = (symbol: string, side: VoteSide) => setPicks((current) => ({ ...current, [symbol]: side }));
+  const pick = (symbol: string, side: VoteSide) => {
+    if (tradeDate) savePick(tradeDate, symbol, side);
+  };
 
   return (
     <section id="votes" aria-labelledby="votes-heading" className="min-w-0 flex-[1_1_340px]">

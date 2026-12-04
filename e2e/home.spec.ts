@@ -1,14 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-
-/** Fails the test on any console error or warning, hydration mismatches included. */
-function watchConsole(page: Page) {
-  const problems: string[] = [];
-  page.on("console", (message) => {
-    if (message.type() === "error" || message.type() === "warning") problems.push(message.text());
-  });
-  page.on("pageerror", (error) => problems.push(error.message));
-  return problems;
-}
+import { expect, test } from "@playwright/test";
+import { watchConsole } from "./console";
 
 test("the home page renders every section without console errors", async ({ page }) => {
   const problems = watchConsole(page);
@@ -87,7 +78,7 @@ test("theme and up/down colours apply at once and survive a reload", async ({ pa
 
 test("a vote is counted and can be changed", async ({ page }) => {
   await page.goto("/");
-  const poll = page.locator("#votes li").filter({ hasText: "XAAA" });
+  const poll = page.locator("#votes li").filter({ hasText: "KRVX" });
   await poll.getByRole("button", { name: "看涨" }).click();
   await expect(poll.getByRole("button", { name: "看涨" })).toHaveAttribute("aria-pressed", "true");
   await expect(poll).toContainText("1,205 人");

@@ -1,24 +1,25 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
+import { useSearchParams } from "next/navigation";
 import { Link, usePathname } from "@/i18n/navigation";
 import { LANGUAGE_TAGS } from "@/i18n/routing";
 import { cn } from "@/lib/utils";
 
-/** 中 / EN: a link to the same page in the other language. */
+/** 中 / EN: a link to the same page in the other language, keeping the page's view (the movers page's filters, say). */
 export function LocaleSwitch() {
-  return <LocaleLink pathname={usePathname()} />;
+  return <LocaleLink pathname={usePathname()} query={Object.fromEntries(useSearchParams())} />;
 }
 
 /** The switch for a given pathname; the Suspense fallback points at the home page until the URL is known. */
-export function LocaleLink({ pathname }: { pathname: string }) {
+export function LocaleLink({ pathname, query }: { pathname: string; query?: Record<string, string> }) {
   const t = useTranslations("Header");
   const locale = useLocale();
   const other = locale === "zh" ? "en" : "zh";
 
   return (
     <Link
-      href={pathname}
+      href={{ pathname, query }}
       locale={other}
       hrefLang={LANGUAGE_TAGS[other]}
       aria-label={t("switchLanguage")}

@@ -1,0 +1,161 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { mockStockComments, mockStockDetail } from "@/lib/api/mock/stock";
+import { renderWithProviders } from "@/test/render";
+import { StockView } from "./stock-view";
+
+vi.mock("@/i18n/navigation", () => import("@/test/navigation-mock"));
+// The chart draws on a canvas, which jsdom lacks; the end-to-end tests cover it in a real browser.
+vi.mock("./price-chart", () => ({ PriceChart: () => <div data-testid="price-chart" /> }));
+// The section navigation watches scrolling, which jsdom cannot do.
+vi.stubGlobal(
+  "IntersectionObserver",
+  class {
+    observe() {}
+    disconnect() {}
+  },
+);
+
+const TUESDAY_MORNING = "2026-12-01T15:42:00Z"; // 10:42 ET
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+function renderStock(symbol: string, { at = TUESDAY_MORNING, locale = "zh" }: { at?: string; locale?: "zh" | "en" } = {}) {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(at));
+  const detail = mockStockDetail(symbol, locale, new Date())!;
+  renderWithProviders(<StockView detail={detail} />, { locale });
+  return detail;
+}
+
+const section = (name: string) => within(screen.getByRole("region", { name }));
+
+describe("StockView", () => {
+  it("leads with the company, its risk tags and the delayed price", () => {
+    renderStock("KRVX");
+    expect(screen.getByRole("heading", { level: 1, name: "KRVX" })).toBeInTheDocument();
+    expect(screen.getByText("Kravix Therapeutics")).toBeInTheDocument();
+    expect(screen.getByText("NASDAQ")).toBeInTheDocument();
+    for (const tag of ["点火 06:56 · 走弱", "合股 1:20 · 10/28 生效", "曾用代码 ORVB", "ATM 发行中"]) {
+      expect(screen.getByText(tag)).toBeInTheDocument();
+    }
+    expect(screen.getByText("+0.90 (+57.3%)").previousElementSibling).toHaveTextContent("$2.47");
+    expect(screen.getByText(/盘前 \$1\.92/)).toHaveTextContent("盘前 $1.92 +22.3% · 美东 10:27 · 延迟 15 分钟 · 示例数据");
+    const crumbs = within(screen.getByRole("navigation", { name: "位置" }));
+    expect(crumbs.getByRole("link", { name: "异动榜" })).toHaveAttribute("href", "/movers");
+  });
+
+  it("shows the session's numbers under the chart", () => {
+    renderStock("KRVX");
+    const quote = section("价格走势");
+    expect(quote.getByTestId("price-chart")).toBeInTheDocument();
+    const value = (term: string) => quote.getByText(term).nextElementSibling;
+    expect(value("开盘")).toHaveTextContent("$1.92");
+    expect(value("最高")).toHaveTextContent("$5.62");
+    expect(value("昨收")).toHaveTextContent("$1.57");
+    expect(value("成交量")).toHaveTextContent("3410万");
+    expect(value("成交额")).toHaveTextContent("$8410万");
+    expect(value("量比")).toHaveTextContent("38.2");
+    expect(value("换手率")).toHaveTextContent("550%");
+  });
+
+  it("lists news and filings, five at first", async () => {
+    const user = userEvent.setup();
+    renderStock("KRVX");
+    const news = section("新闻与公告");
+    expect(news.getAllByRole("listitem")).toHaveLength(5);
+    expect(news.getAllByRole("listitem")[0]).toHaveTextContent("06:52Kravix：KRV-201 二期临床中期数据达到主要终点新闻海港通讯社");
+    expect(news.getByText("424B5 增发")).toBeInTheDocument();
+    await user.click(news.getByRole("button", { name: "查看全部新闻与 SEC 文件 →" }));
+    expect(news.getAllByRole("listitem")).toHaveLength(8);
+    expect(news.getByText("S-3 增发")).toBeInTheDocument();
+  });
+
+  it("tabulates reverse splits, renames and earnings", () => {
+    renderStock("KRVX");
+    const splits = section("合股与改名");
+    expect(within(splits.getAllByRole("row")[1]).getByText("合股 1 : 20")).toBeInTheDocument();
+    expect(within(splits.getAllByRole("row")[1]).getByText("−18.0%")).toBeInTheDocument();
+    expect(within(splits.getAllByRole("row")[2]).getByText("改名 ORVB → KRVX")).toBeInTheDocument();
+
+    const earnings = section("财报");
+    expect(earnings.getByText("3/18 盘后")).toBeInTheDocument();
+    const latest = within(earnings.getAllByRole("row")[1]);
+    expect(latest.getByText("2026 Q3")).toBeInTheDocument();
+    expect(latest.getByText("−$680万")).toBeInTheDocument();
+    expect(latest.getByText("约 4 个月")).toHaveClass("text-warn");
+    expect(within(earnings.getAllByRole("row")[2]).getByText("约 7 个月")).not.toHaveClass("text-warn");
+  });
+
+  it("takes an up-or-down pick, shows the split, and lets the reader change it", async () => {
+    const user = userEvent.setup();
+    renderStock("KRVX");
+    const vote = section("猜涨跌");
+    expect(vote.getByText("1,204 人参与")).toBeInTheDocument();
+    expect(vote.queryByText(/看涨 \d+%/)).not.toBeInTheDocument();
+    await user.click(vote.getByRole("button", { name: "看涨" }));
+    expect(vote.getByText("你选了", { exact: false })).toHaveTextContent("你选了 看涨 · 收盘后通知你结果");
+    expect(vote.getByText("看涨 68%")).toBeInTheDocument();
+    expect(vote.getByText("1,205 人参与")).toBeInTheDocument();
+    await user.click(vote.getByRole("button", { name: "改选" }));
+    expect(vote.getByRole("button", { name: "看跌" })).toBeInTheDocument();
+  });
+
+  it("adds the stock to the watchlist", async () => {
+    const user = userEvent.setup();
+    renderStock("KRVX");
+    await user.click(screen.getByRole("button", { name: "加自选" }));
+    expect(screen.getByRole("button", { name: "已自选" })).toHaveAttribute("aria-pressed", "true");
+    expect(JSON.parse(window.localStorage.getItem("yj-watchlist")!)).toEqual(["KRVX"]);
+  });
+
+  it("shows key data, the dilution radar and sector movers", () => {
+    renderStock("KRVX");
+    const stats = section("关键数据");
+    expect(stats.getByText("流通盘").nextElementSibling).toHaveTextContent("620万");
+    expect(stats.getByText("行业").nextElementSibling).toHaveTextContent("生物科技");
+    expect(stats.getByText("已按合股比例复权")).toBeInTheDocument();
+    const dilution = section("稀释雷达");
+    expect(dilution.getByText("风险偏高")).toBeInTheDocument();
+    expect(dilution.getByText("有效货架注册 (S-3)").nextElementSibling).toHaveTextContent("$5000万 剩余 $3800万");
+    expect(dilution.getByText("ATM 发行协议").nextElementSibling).toHaveTextContent("有 · 最近使用 10/24");
+    const peers = section("同板块异动");
+    expect(peers.getByRole("link", { name: /PXRB/ })).toHaveAttribute("href", "/stock/PXRB");
+  });
+
+  it("pages through the discussion and keeps posting for signed-in readers", async () => {
+    const user = userEvent.setup();
+    const detail = renderStock("KRVX");
+    const next = mockStockComments("KRVX", "zh", "latest", detail.comments.nextCursor, new Date());
+    const fetchMock = vi.fn(async () => Response.json(next));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const discussion = section("讨论");
+    expect(discussion.getAllByRole("article")).toHaveLength(4);
+    expect(discussion.getAllByRole("article")[0]).toHaveTextContent("[用户 A]看涨3分钟前· 猜涨跌准确率 64%");
+    await user.click(discussion.getByRole("button", { name: "加载更多" }));
+    await waitFor(() => expect(discussion.getAllByRole("article")).toHaveLength(8));
+    expect(fetchMock).toHaveBeenCalledWith("/api/stock/KRVX/comments?locale=zh&sort=latest&cursor=4");
+
+    const first = within(discussion.getAllByRole("article")[0]);
+    await user.click(first.getByRole("button", { name: "赞 18" }));
+    expect(first.getByRole("button", { name: "赞 19" })).toHaveAttribute("aria-pressed", "true");
+
+    await user.click(first.getByRole("button", { name: "回复" }));
+    expect(discussion.getByRole("textbox", { name: "发表评论" })).toHaveValue("回复 [用户 A]：");
+    await user.click(discussion.getByRole("button", { name: "发布" }));
+    expect(discussion.getByRole("status")).toHaveTextContent("登录后才能发言，登录功能还没上线。");
+  });
+
+  it("makes a page for any ticker, in English too", () => {
+    const detail = renderStock("QBTX", { locale: "en" });
+    expect(screen.getByRole("heading", { level: 1, name: "QBTX" })).toBeInTheDocument();
+    expect(screen.getByText(detail.profile.name)).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "On this page" })).toHaveTextContent(`Discussion${detail.comments.total}`);
+    expect(screen.getByRole("heading", { name: "Dilution radar" })).toBeInTheDocument();
+  });
+});

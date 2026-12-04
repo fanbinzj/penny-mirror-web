@@ -1,6 +1,14 @@
 /** Browser-side calls to the site's own /api routes, used through TanStack Query. */
 import type { Locale } from "@/i18n/routing";
-import type { MoversSnapshot, StrategyResult } from "./types";
+import type {
+  CommentSort,
+  MoversDay,
+  MoversSnapshot,
+  StockChart,
+  StockCommentsPage,
+  StockRange,
+  StrategyResult,
+} from "./types";
 
 async function readJson<T>(response: Response): Promise<T> {
   if (!response.ok) throw new Error(`${response.url}: HTTP ${response.status}`);
@@ -9,6 +17,28 @@ async function readJson<T>(response: Response): Promise<T> {
 
 export async function fetchMoversSnapshot(locale: Locale): Promise<MoversSnapshot> {
   return readJson(await fetch(`/api/movers?locale=${locale}`));
+}
+
+/** A trading day's full boards; null when the market was closed that day. */
+export async function fetchMoversDay(locale: Locale, date: string | null): Promise<MoversDay | null> {
+  const query = new URLSearchParams({ locale, ...(date ? { date } : {}) });
+  const response = await fetch(`/api/movers/day?${query}`);
+  if (response.status === 404) return null;
+  return readJson(response);
+}
+
+export async function fetchStockChart(locale: Locale, symbol: string, range: StockRange): Promise<StockChart> {
+  return readJson(await fetch(`/api/stock/${encodeURIComponent(symbol)}/chart?${new URLSearchParams({ locale, range })}`));
+}
+
+export async function fetchStockComments(
+  locale: Locale,
+  symbol: string,
+  sort: CommentSort,
+  cursor: string | null,
+): Promise<StockCommentsPage> {
+  const query = new URLSearchParams({ locale, sort, ...(cursor ? { cursor } : {}) });
+  return readJson(await fetch(`/api/stock/${encodeURIComponent(symbol)}/comments?${query}`));
 }
 
 export async function requestStrategy(input: { description: string; locale: Locale }): Promise<StrategyResult> {

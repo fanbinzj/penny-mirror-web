@@ -27,3 +27,35 @@ export function isMarketHoliday(etDate: string): boolean {
 export function isEarlyClose(etDate: string): boolean {
   return EARLY_CLOSES.has(etDate);
 }
+
+/** Shifts a YYYY-MM-DD date by whole days. */
+export function addDays(isoDate: string, days: number): string {
+  const date = new Date(`${isoDate}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+/** 0 = Sunday … 6 = Saturday. */
+export function weekdayOf(isoDate: string): number {
+  return new Date(`${isoDate}T00:00:00Z`).getUTCDay();
+}
+
+/** Whether US equities trade on a date: a weekday that is not a market holiday. */
+export function isTradingDay(isoDate: string): boolean {
+  const weekday = weekdayOf(isoDate);
+  return weekday !== 0 && weekday !== 6 && !isMarketHoliday(isoDate);
+}
+
+/** The last trading day before a date. */
+export function previousTradingDay(isoDate: string): string {
+  let date = addDays(isoDate, -1);
+  while (!isTradingDay(date)) date = addDays(date, -1);
+  return date;
+}
+
+/** The `count` trading days up to and including `isoDate` (which must be a trading day), oldest first. */
+export function tradingDaysUntil(isoDate: string, count: number): string[] {
+  const days = [isoDate];
+  while (days.length < count) days.push(previousTradingDay(days[days.length - 1]));
+  return days.reverse();
+}

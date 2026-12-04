@@ -157,16 +157,271 @@
     "openInReplay": "用模拟复盘逐笔查看",
     "disclaimer": "回测基于延迟数据和假设成交价，未计滑点和借券成本，历史表现不代表未来。"
   },
-  "Placeholder": {
-    "moversTitle": "异动榜",
-    "moversBody": "完整异动榜页面还在设计中。现在可以在首页查看盘前、盘中、盘后的前十名。",
-    "stockTitle": "{ticker}",
-    "stockBody": "个股页还在设计中。",
-    "backHome": "← 返回首页"
-  },
   "NotFound": {
     "title": "页面不存在",
     "body": "你访问的页面不存在，或者已经移走了。",
     "backHome": "← 返回首页"
+  },
+  "MoversPage": {
+    "statusLine": "美东 {et} · {status} · 数据延迟 15 分钟 · 示例数据",
+    "statusLineWithLocal": "美东 {et} · 本地 {local} · {status} · 数据延迟 15 分钟 · 示例数据",
+    "pastDay": "{date} 的最终榜 · 示例数据",
+    "tradeDate": "交易日",
+    "exportCsv": "导出 CSV",
+    "sessionsLabel": "交易时段",
+    "tabCount": "{count} 只",
+    "tabStatus": {
+      "live": "进行中",
+      "done": "已结束",
+      "upcoming": "未开始"
+    },
+    "upcomingNote": "{session}还没开始，下面是上一交易日（{date}）的最终榜。",
+    "filters": {
+      "price": "价格",
+      "float": "流通盘",
+      "rvol": "量比",
+      "stage": "阶段",
+      "all": "全部",
+      "priceOptions": {
+        "under1": "< $1",
+        "1to5": "$1 – $5",
+        "5to20": "$5 – $20"
+      },
+      "floatOptions": {
+        "under5m": "< 500万",
+        "under10m": "< 1000万",
+        "under20m": "< 2000万"
+      },
+      "rvolOptions": {
+        "5": "≥ 5",
+        "10": "≥ 10",
+        "20": "≥ 20"
+      }
+    },
+    "shown": "共 {count} 只",
+    "columns": {
+      "rank": "#",
+      "symbol": "代码",
+      "price": "价格",
+      "change": "涨幅",
+      "high": "最高涨幅",
+      "rvol": "量比",
+      "volume": "成交量",
+      "turnover": "成交额",
+      "float": "流通盘",
+      "ignition": "点火",
+      "score": "分数",
+      "found": "发现",
+      "stage": "阶段",
+      "trend": "走势"
+    },
+    "sortBy": "按{column}排序",
+    "trendLabel": "{symbol} 今日走势",
+    "empty": "没有符合条件的股票，换个筛选试试。",
+    "range": "显示 {from}–{to} · 共 {total} 只",
+    "previous": "上一页",
+    "next": "下一页",
+    "pagination": "翻页",
+    "loading": "加载中…",
+    "closedDay": "{date} 美股休市或不在可查范围内，没有异动榜。",
+    "loadFailed": "加载失败，请稍后再试。",
+    "legendTitle": "字段说明",
+    "legend": {
+      "continuing": "点火后仍在创新高或维持在点火价上方",
+      "weakening": "从高点回落超过设定幅度，跌破点火价",
+      "platform": "高位横盘整理，波动收窄",
+      "gapOpen": "盘前 04:00 直接高开进入榜单",
+      "secondWave": "第一波后回踩或整理不破低点，再次放量拉升",
+      "notIgnited": "涨幅上榜，但还没满足点火条件",
+      "ignition": "新闻、突破前高或开盘跳空引发的放量急涨；×2 表示当天点火两次",
+      "score": "点火新闻的利好（正数）或利空（负数）程度，— 表示没有新闻",
+      "marks": "跌破：跌破点火价等关键价位；断档：行情或成交出现中断；活跃低：成交明显清淡",
+      "rvol": "今日成交量 ÷ 过去 30 日同时段平均量"
+    },
+    "legendTerms": {
+      "ignition": "点火",
+      "score": "分数",
+      "marks": "标记",
+      "rvol": "量比"
+    },
+    "csv": {
+      "name": "公司",
+      "ignitionKind": "点火类型",
+      "ignitionTime": "点火时间",
+      "ignitionCount": "点火次数",
+      "mark": "标记",
+      "news": "新闻"
+    }
+  },
+  "Stock": {
+    "breadcrumb": "位置",
+    "tags": {
+      "ignition": "点火 {time} · {stage}",
+      "reverseSplit": "合股 1:{ratio} · {date} 生效",
+      "formerSymbol": "曾用代码 {symbol}",
+      "lowFloat": "超低流通盘",
+      "atm": "ATM 发行中"
+    },
+    "priceKind": {
+      "pre": "盘前价",
+      "regular": "盘中",
+      "close": "收盘价"
+    },
+    "extendedSession": {
+      "pre": "盘前",
+      "post": "盘后"
+    },
+    "clock": "美东 {time} · 延迟 15 分钟 · 示例数据",
+    "watch": "加自选",
+    "watching": "已自选",
+    "share": "分享",
+    "linkCopied": "链接已复制",
+    "chart": {
+      "label": "价格走势",
+      "rangesLabel": "时间范围",
+      "ranges": {
+        "1d": "1日",
+        "5d": "5日",
+        "1m": "1月",
+        "6m": "6月",
+        "1y": "1年",
+        "all": "全部"
+      },
+      "previousClose": "昨收 {price}",
+      "ignitionPoint": "点火点",
+      "ignitionMarker": "点火 {time}",
+      "summary": "{symbol} {range}走势：从 {from} 到 {to}，最高 {high}，最低 {low}",
+      "loading": "加载中…",
+      "loadFailed": "走势加载失败，请稍后再试。"
+    },
+    "quote": {
+      "open": "开盘",
+      "high": "最高",
+      "low": "最低",
+      "previousClose": "昨收",
+      "volume": "成交量",
+      "turnover": "成交额",
+      "relativeVolume": "量比",
+      "turnoverRate": "换手率"
+    },
+    "sections": {
+      "label": "页内导航",
+      "news": "新闻与公告",
+      "splits": "合股与改名",
+      "earnings": "财报",
+      "discussion": "讨论"
+    },
+    "news": {
+      "newsTag": "新闻",
+      "offeringForm": "{form} 增发",
+      "showAll": "查看全部新闻与 SEC 文件 →",
+      "showLess": "收起",
+      "empty": "暂无新闻。"
+    },
+    "splits": {
+      "date": "生效日",
+      "event": "事件",
+      "closeBefore": "合股前收盘",
+      "openAfter": "合股后开盘",
+      "after30d": "之后 30 日",
+      "reverseSplit": "合股 1 : {ratio}",
+      "rename": "改名 {from} → {to}",
+      "empty": "没有合股或改名记录。"
+    },
+    "earnings": {
+      "next": "下次财报",
+      "nextValue": "{date} {timing}",
+      "estimated": "（预计）",
+      "timing": {
+        "pre": "盘前",
+        "post": "盘后"
+      },
+      "quarter": "季度",
+      "revenue": "营收",
+      "netLoss": "净亏损",
+      "netIncome": "净利润",
+      "cash": "期末现金",
+      "runway": "现金可撑",
+      "runwayMonths": "约 {months} 个月",
+      "profitable": "盈利中"
+    },
+    "discussion": {
+      "title": "讨论",
+      "sortLabel": "排序",
+      "sorts": {
+        "latest": "最新",
+        "top": "最热"
+      },
+      "composerLabel": "发表评论",
+      "placeholder": "说说你对 {symbol} 的看法……（登录后发言）",
+      "myStance": "我的观点",
+      "stances": {
+        "bull": "看涨",
+        "bear": "看跌",
+        "neutral": "中性"
+      },
+      "post": "发布",
+      "signInToPost": "登录后才能发言，登录功能还没上线。",
+      "accuracy": "· 猜涨跌准确率 {pct}",
+      "likes": "赞 {count}",
+      "reply": "回复",
+      "replyPrefix": "回复 {user}：",
+      "loadMore": "加载更多",
+      "loading": "加载中…",
+      "empty": "还没有讨论。",
+      "loadFailed": "讨论加载失败，请稍后再试。"
+    },
+    "vote": {
+      "title": "猜涨跌",
+      "reveal": "16:00 收盘揭晓",
+      "question": "{symbol} 今天收盘会高于 <b>{price}</b> 吗？",
+      "up": "看涨",
+      "down": "看跌",
+      "picked": "你选了 <b>{side}</b> · 收盘后通知你结果",
+      "upShare": "看涨 {pct}",
+      "downShare": "看跌 {pct}",
+      "change": "改选",
+      "participants": "{count} 人参与",
+      "yesterday": "昨日：{pct} 看涨 · 实际 <move>{actual}</move>",
+      "disclaimer": "用户投票，不代表任何投资建议。"
+    },
+    "keyStats": {
+      "title": "关键数据",
+      "marketCap": "市值",
+      "float": "流通盘",
+      "sharesOutstanding": "总股本",
+      "shortInterest": "卖空比例",
+      "institutional": "机构持股",
+      "avgVolume": "30 日均量",
+      "sector": "行业",
+      "listing": "上市",
+      "week52Low": "52 周低 {price}",
+      "week52High": "52 周高 {price}",
+      "week52Position": "现价位于 52 周区间的 {pct}",
+      "adjusted": "已按合股比例复权"
+    },
+    "dilution": {
+      "title": "稀释雷达",
+      "risk": {
+        "high": "风险偏高",
+        "medium": "风险中等",
+        "low": "风险较低"
+      },
+      "shelf": "有效货架注册 (S-3)",
+      "shelfValue": "{total} 剩余 {remaining}",
+      "atm": "ATM 发行协议",
+      "atmUsed": "有 · 最近使用 {date}",
+      "atmActive": "有",
+      "warrants": "未行权认股权证",
+      "warrantsValue": "{shares} 股 @ {strike}",
+      "authorized": "授权未发行股份",
+      "none": "无",
+      "source": "来源：SEC EDGAR 文件，每日更新"
+    },
+    "peers": {
+      "title": "同板块异动",
+      "empty": "今天同板块没有异动。"
+    },
+    "skeleton": "正在加载个股数据…"
   }
 }

@@ -84,7 +84,7 @@
     "noIgnition": "No ignition",
     "marks": {
       "brokeDown": "Broke down",
-      "gapped": "Gapped",
+      "gapped": "Interrupted",
       "lowActivity": "Low activity"
     },
     "highFound": "High {high} · Found {found}"
@@ -157,16 +157,271 @@
     "openInReplay": "Step through in Replay",
     "disclaimer": "Backtests use delayed data and assumed fills and ignore slippage and borrow costs. Past performance does not predict future results."
   },
-  "Placeholder": {
-    "moversTitle": "Movers",
-    "moversBody": "The full movers page is still being designed. For now the home page shows the top ten for pre-market, regular and after-hours.",
-    "stockTitle": "{ticker}",
-    "stockBody": "The stock page is still being designed.",
-    "backHome": "← Back to home"
-  },
   "NotFound": {
     "title": "Page not found",
     "body": "The page you're looking for doesn't exist or has moved.",
     "backHome": "← Back to home"
+  },
+  "MoversPage": {
+    "statusLine": "New York {et} · {status} · Delayed 15 minutes · Sample data",
+    "statusLineWithLocal": "New York {et} · Local {local} · {status} · Delayed 15 minutes · Sample data",
+    "pastDay": "Final boards for {date} · Sample data",
+    "tradeDate": "Trading day",
+    "exportCsv": "Export CSV",
+    "sessionsLabel": "Session",
+    "tabCount": "{count}",
+    "tabStatus": {
+      "live": "Live",
+      "done": "Final",
+      "upcoming": "Not started"
+    },
+    "upcomingNote": "{session} has not started yet; this is the previous trading day's ({date}) final board.",
+    "filters": {
+      "price": "Price",
+      "float": "Float",
+      "rvol": "Rel. volume",
+      "stage": "Stage",
+      "all": "All",
+      "priceOptions": {
+        "under1": "< $1",
+        "1to5": "$1 – $5",
+        "5to20": "$5 – $20"
+      },
+      "floatOptions": {
+        "under5m": "< 5M",
+        "under10m": "< 10M",
+        "under20m": "< 20M"
+      },
+      "rvolOptions": {
+        "5": "≥ 5",
+        "10": "≥ 10",
+        "20": "≥ 20"
+      }
+    },
+    "shown": "{count} stocks",
+    "columns": {
+      "rank": "#",
+      "symbol": "Symbol",
+      "price": "Price",
+      "change": "Change",
+      "high": "High",
+      "rvol": "Rel. vol",
+      "volume": "Volume",
+      "turnover": "Turnover",
+      "float": "Float",
+      "ignition": "Ignition",
+      "score": "Score",
+      "found": "Found",
+      "stage": "Stage",
+      "trend": "Trend"
+    },
+    "sortBy": "Sort by {column}",
+    "trendLabel": "{symbol} today",
+    "empty": "No stocks match these filters. Try loosening them.",
+    "range": "Showing {from}–{to} of {total}",
+    "previous": "Previous",
+    "next": "Next",
+    "pagination": "Pages",
+    "loading": "Loading…",
+    "closedDay": "There are no boards for {date}: the market was closed, or the date is outside the history.",
+    "loadFailed": "Could not load the boards. Please try again later.",
+    "legendTitle": "What the columns mean",
+    "legend": {
+      "continuing": "Still making new highs, or holding above the ignition price, after igniting",
+      "weakening": "Fell back from the high by more than the set margin and below the ignition price",
+      "platform": "Moving sideways near the high, with the range narrowing",
+      "gapOpen": "Opened sharply higher at 04:00 pre-market and went straight onto the board",
+      "secondWave": "After a first run and a pullback that held its low, surging again on volume",
+      "notIgnited": "On the board by its gain, but has not met the ignition conditions",
+      "ignition": "A sharp rise on volume set off by news, a breakout above a prior high, or a gap at the open; ×2 means it ignited twice that day",
+      "score": "How bullish (positive) or bearish (negative) the news behind the move is; — means no news",
+      "marks": "Broke down: fell below a key level such as the ignition price. Interrupted: quotes or trading paused. Low activity: trading has thinned out",
+      "rvol": "Today's volume ÷ the 30-day average volume at the same time of day"
+    },
+    "legendTerms": {
+      "ignition": "Ignition",
+      "score": "Score",
+      "marks": "Marks",
+      "rvol": "Rel. volume"
+    },
+    "csv": {
+      "name": "Company",
+      "ignitionKind": "Ignition type",
+      "ignitionTime": "Ignition time",
+      "ignitionCount": "Ignitions",
+      "mark": "Mark",
+      "news": "News"
+    }
+  },
+  "Stock": {
+    "breadcrumb": "Breadcrumb",
+    "tags": {
+      "ignition": "Ignited {time} · {stage}",
+      "reverseSplit": "1:{ratio} reverse split · effective {date}",
+      "formerSymbol": "Formerly {symbol}",
+      "lowFloat": "Ultra-low float",
+      "atm": "ATM offering active"
+    },
+    "priceKind": {
+      "pre": "Pre-market",
+      "regular": "Live",
+      "close": "At close"
+    },
+    "extendedSession": {
+      "pre": "Pre-market",
+      "post": "After hours"
+    },
+    "clock": "New York {time} · Delayed 15 minutes · Sample data",
+    "watch": "Watch",
+    "watching": "Watching",
+    "share": "Share",
+    "linkCopied": "Link copied",
+    "chart": {
+      "label": "Price chart",
+      "rangesLabel": "Time range",
+      "ranges": {
+        "1d": "1D",
+        "5d": "5D",
+        "1m": "1M",
+        "6m": "6M",
+        "1y": "1Y",
+        "all": "All"
+      },
+      "previousClose": "Prev. close {price}",
+      "ignitionPoint": "Ignition",
+      "ignitionMarker": "Ignited {time}",
+      "summary": "{symbol}, {range}: from {from} to {to}, high {high}, low {low}",
+      "loading": "Loading…",
+      "loadFailed": "Could not load the chart. Please try again later."
+    },
+    "quote": {
+      "open": "Open",
+      "high": "High",
+      "low": "Low",
+      "previousClose": "Prev. close",
+      "volume": "Volume",
+      "turnover": "Turnover",
+      "relativeVolume": "Rel. volume",
+      "turnoverRate": "Turnover rate"
+    },
+    "sections": {
+      "label": "On this page",
+      "news": "News & filings",
+      "splits": "Splits & renames",
+      "earnings": "Earnings",
+      "discussion": "Discussion"
+    },
+    "news": {
+      "newsTag": "News",
+      "offeringForm": "{form} offering",
+      "showAll": "All news and SEC filings →",
+      "showLess": "Show less",
+      "empty": "No news yet."
+    },
+    "splits": {
+      "date": "Effective",
+      "event": "Event",
+      "closeBefore": "Close before",
+      "openAfter": "Open after",
+      "after30d": "Next 30 days",
+      "reverseSplit": "1 : {ratio} reverse split",
+      "rename": "Renamed {from} → {to}",
+      "empty": "No reverse splits or renames."
+    },
+    "earnings": {
+      "next": "Next report",
+      "nextValue": "{date} {timing}",
+      "estimated": " (estimated)",
+      "timing": {
+        "pre": "before the open",
+        "post": "after the close"
+      },
+      "quarter": "Quarter",
+      "revenue": "Revenue",
+      "netLoss": "Net loss",
+      "netIncome": "Net income",
+      "cash": "Cash",
+      "runway": "Cash runway",
+      "runwayMonths": "~{months} months",
+      "profitable": "Profitable"
+    },
+    "discussion": {
+      "title": "Discussion",
+      "sortLabel": "Sort",
+      "sorts": {
+        "latest": "Latest",
+        "top": "Top"
+      },
+      "composerLabel": "Write a comment",
+      "placeholder": "What do you think of {symbol}? (sign in to post)",
+      "myStance": "My view",
+      "stances": {
+        "bull": "Bullish",
+        "bear": "Bearish",
+        "neutral": "Neutral"
+      },
+      "post": "Post",
+      "signInToPost": "Posting needs an account, and sign-in is not available yet.",
+      "accuracy": "· {pct} call accuracy",
+      "likes": "Like {count}",
+      "reply": "Reply",
+      "replyPrefix": "Re {user}: ",
+      "loadMore": "Load more",
+      "loading": "Loading…",
+      "empty": "No comments yet.",
+      "loadFailed": "Could not load comments. Please try again later."
+    },
+    "vote": {
+      "title": "Up or down",
+      "reveal": "Revealed at the 16:00 close",
+      "question": "Will {symbol} close above <b>{price}</b> today?",
+      "up": "Up",
+      "down": "Down",
+      "picked": "You picked <b>{side}</b> · we'll tell you after the close",
+      "upShare": "Up {pct}",
+      "downShare": "Down {pct}",
+      "change": "Change",
+      "participants": "{count} votes",
+      "yesterday": "Yesterday: {pct} said up · actual <move>{actual}</move>",
+      "disclaimer": "Reader votes, not investment advice."
+    },
+    "keyStats": {
+      "title": "Key data",
+      "marketCap": "Market cap",
+      "float": "Float",
+      "sharesOutstanding": "Shares outstanding",
+      "shortInterest": "Short interest",
+      "institutional": "Institutional ownership",
+      "avgVolume": "30-day avg. volume",
+      "sector": "Sector",
+      "listing": "Listed on",
+      "week52Low": "52-week low {price}",
+      "week52High": "52-week high {price}",
+      "week52Position": "The price is {pct} of the way through its 52-week range",
+      "adjusted": "Adjusted for reverse splits"
+    },
+    "dilution": {
+      "title": "Dilution radar",
+      "risk": {
+        "high": "High risk",
+        "medium": "Medium risk",
+        "low": "Low risk"
+      },
+      "shelf": "Effective shelf (S-3)",
+      "shelfValue": "{total}, {remaining} left",
+      "atm": "ATM program",
+      "atmUsed": "Yes · last used {date}",
+      "atmActive": "Yes",
+      "warrants": "Outstanding warrants",
+      "warrantsValue": "{shares} shares @ {strike}",
+      "authorized": "Authorized, unissued shares",
+      "none": "None",
+      "source": "Source: SEC EDGAR filings, updated daily"
+    },
+    "peers": {
+      "title": "Sector movers",
+      "empty": "No movers in this sector today."
+    },
+    "skeleton": "Loading the stock…"
   }
 }

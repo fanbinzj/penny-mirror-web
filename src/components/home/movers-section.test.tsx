@@ -1,6 +1,6 @@
 import { screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { mockMoversSnapshot } from "@/lib/api/mock/home";
+import { mockMoversSnapshot } from "@/lib/api/mock/movers";
 import { renderWithProviders } from "@/test/render";
 import { MoversSection } from "./movers-section";
 
@@ -89,7 +89,7 @@ describe("MoversSection", () => {
     expect(pre.getByText("High +112.0% · Found 04:01:12")).toBeInTheDocument();
     const table = within(pre.getByRole("table"));
     expect(table.getByText("Breakout 08:40")).toBeInTheDocument();
-    expect(table.getByText("Gapped")).toBeInTheDocument();
+    expect(table.getByText("Interrupted")).toBeInTheDocument();
     expect(table.getByText("No news; day 3 after a 1:20 reverse split")).toBeInTheDocument();
   });
 });

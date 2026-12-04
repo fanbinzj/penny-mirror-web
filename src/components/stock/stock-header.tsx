@@ -1,0 +1,104 @@
+import { useTranslations } from "next-intl";
+import { STAGE_TONE } from "@/components/market/tones";
+import { Badge } from "@/components/ui/badge";
+import { Link } from "@/i18n/navigation";
+import type { StockDetail } from "@/lib/api/types";
+import { formatMonthDay, formatPrice, formatSignedPercent, formatSignedPrice } from "@/lib/format";
+import { addDays } from "@/lib/market/calendar";
+import { formatEtClock } from "@/lib/market/session";
+import { cn } from "@/lib/utils";
+import { StockActions } from "./stock-actions";
+
+/** A reverse split this recent still shows as a tag. */
+const RECENT_SPLIT_DAYS = 90;
+/** Floats below this are flagged 超低流通盘. */
+const LOW_FLOAT = 5_000_000;
+
+/** Breadcrumb, who the company is, its risk tags, and the delayed price. */
+export function StockHeader({ detail }: { detail: StockDetail }) {
+  const t = useTranslations("Stock");
+  const nav = useTranslations("Nav");
+  const stages = useTranslations("Movers.stages");
+  const { profile, quote, ignition, corporateActions, formerSymbols, dilution, tradeDate } = detail;
+  const rising = quote.change >= 0;
+
+  const split = corporateActions.find(
+    (action) => action.kind === "reverseSplit" && action.date >= addDays(tradeDate, -RECENT_SPLIT_DAYS),
+  );
+  const tags = [
+    ignition && { key: "ignition", tone: STAGE_TONE.continuing, text: t("tags.ignition", { time: ignition.time, stage: stages(ignition.stage) }) },
+    split && { key: "split", tone: "warn" as const, text: t("tags.reverseSplit", { ratio: split.ratio ?? 0, date: formatMonthDay(split.date) }) },
+    formerSymbols[0] && { key: "former", tone: "neutral" as const, text: t("tags.formerSymbol", { symbol: formerSymbols[0] }) },
+    profile.float < LOW_FLOAT && { key: "float", tone: "info" as const, text: t("tags.lowFloat") },
+    // A risk, not a price move: warn, so it never turns green for readers who use red for up.
+    dilution.atm.active && { key: "atm", tone: "warn" as const, text: t("tags.atm") },
+  ].filter(Boolean) as { key: string; tone: "up" | "warn" | "neutral" | "info"; text: string }[];
+
+  const extended = quote.extended;
+  const clock = t("clock", { time: formatEtClock(new Date(quote.asOf)) });
+
+  return (
+    <div>
+      <nav aria-label={t("breadcrumb")} className="flex gap-2 text-[13px] text-muted-foreground">
+        <Link href="/">{nav("home")}</Link>
+        <span aria-hidden="true">/</span>
+        <Link href="/movers">{nav("movers")}</Link>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page" className="text-foreground">
+          {profile.symbol}
+        </span>
+      </nav>
+
+      <div className="mt-4 flex flex-wrap items-end gap-6 border-b border-border pb-5">
+        <div className="flex min-w-0 flex-[1_1_420px] items-center gap-4">
+          <span
+            aria-hidden="true"
+            className="flex size-[52px] shrink-0 items-center justify-center rounded-full bg-primary-soft text-xl font-bold text-primary-text"
+          >
+            {profile.symbol[0]}
+          </span>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <h1 className="text-[30px] font-bold">{profile.symbol}</h1>
+              <span className="text-base text-muted-foreground">{profile.name}</span>
+              <span className="rounded-sm border border-border px-1.5 py-px text-xs text-muted-foreground">{profile.exchange}</span>
+            </div>
+            {tags.length ? (
+              <ul className="flex flex-wrap gap-2">
+                {tags.map((tag) => (
+                  <li key={tag.key}>
+                    <Badge variant={tag.tone} size="tag" className="font-medium">
+                      {tag.text}
+                    </Badge>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="flex flex-col items-end gap-1">
+          <div className="flex items-baseline gap-3">
+            <span className="text-4xl font-bold">{formatPrice(quote.price)}</span>
+            <span className={cn("text-lg font-semibold", rising ? "text-up" : "text-down")}>
+              {`${formatSignedPrice(quote.change, quote.price)} (${formatSignedPercent(quote.changePct)})`}
+            </span>
+          </div>
+          <span className="text-right text-[13px] text-muted-foreground">
+            {quote.priceKind !== "regular" ? `${t(`priceKind.${quote.priceKind}`)} · ` : null}
+            {extended ? (
+              <>
+                {`${t(`extendedSession.${extended.session}`)} ${formatPrice(extended.price)} `}
+                <span className={extended.changePct >= 0 ? "text-up" : "text-down"}>{formatSignedPercent(extended.changePct)}</span>
+                {" · "}
+              </>
+            ) : null}
+            {clock}
+          </span>
+        </div>
+
+        <StockActions symbol={profile.symbol} title={`${profile.symbol} ${profile.name}`} />
+      </div>
+    </div>
+  );
+}

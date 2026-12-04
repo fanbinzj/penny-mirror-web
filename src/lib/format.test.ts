@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatCompactNumber,
   formatCompactUsd,
   formatCount,
+  formatSignedCompactUsd,
+  formatSignedPrice,
   formatMonthDay,
   formatMultiple,
   formatPercent,
@@ -41,6 +44,9 @@ describe("prices and counts", () => {
     expect(formatPrice(2.47)).toBe("$2.47");
     expect(formatPrice(0.83)).toBe("$0.83");
     expect(formatPrice(0.0412)).toBe("$0.0412");
+    expect(formatPrice(0.07)).toBe("$0.07");
+    expect(formatPrice(0.065)).toBe("$0.065");
+    expect(formatPrice(0)).toBe("$0.00");
   });
 
   it("formats multiples, counts and month/day", () => {
@@ -62,5 +68,16 @@ describe("formatCompactUsd", () => {
     expect(formatCompactUsd(18.2e6, "en")).toBe("$18.2M");
     expect(formatCompactUsd(142e6, "en")).toBe("$142M");
     expect(formatCompactUsd(0.9e6, "en")).toBe("$900K");
+  });
+
+  it("formats share counts, price changes and signed amounts", () => {
+    expect(formatCompactNumber(34.1e6, "zh")).toBe("3410万");
+    expect(formatCompactNumber(171e6, "zh")).toBe("1.71亿");
+    expect(formatCompactNumber(34.1e6, "en")).toBe("34.1M");
+    expect(formatSignedPrice(0.9)).toBe("+0.90");
+    expect(formatSignedPrice(-0.0012, 0.0588)).toBe("−0.0012");
+    expect(formatSignedPrice(0)).toBe("0.00");
+    expect(formatSignedCompactUsd(-6.8e6, "en")).toBe("−$6.8M");
+    expect(formatSignedCompactUsd(-6.8e6, "zh")).toBe("−$680万");
   });
 });
