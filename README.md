@@ -28,14 +28,14 @@ In development, `?phase=pre|regular|post|closed` previews the movers boards (hom
 To show the site from another computer (a Mac Studio on the office network, say):
 
 ```sh
-git clone https://github.com/fanbinzj/penny-mirror-web.git
+git clone -b develop https://github.com/fanbinzj/penny-mirror-web.git
 cd penny-mirror-web
 npm ci
 npm run build
 npm start            # or: npm start -- -p 8080
 ```
 
-`npm start` listens on every network interface, so other devices reach it at `http://<that machine's IP>:3000` (the machine's firewall must allow it). The end-to-end tests drive the installed Google Chrome; without it, run `npx playwright install chrome` first.
+`-b develop` checks out the branch the site is built on; the default branch, `main`, holds only the first commit for now. In a clone that is already on `main`, run `git switch develop`. `npm start` listens on every network interface, so other devices reach it at `http://<that machine's IP>:3000` (the machine's firewall must allow it). The end-to-end tests drive the installed Google Chrome; without it, run `npx playwright install chrome` first.
 
 ## Pages
 
