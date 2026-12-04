@@ -5,24 +5,34 @@
 import type { TradingSession } from "@/lib/market/session";
 
 /** How the ignition board classifies a mover's momentum. */
-export type MoverStage = "gapOpen" | "continuing" | "platform" | "weakening" | "notIgnited";
+export type MoverStage = "gapOpen" | "continuing" | "platform" | "weakening" | "secondWave" | "notIgnited";
+
+/** What set a move off: a news item, a breakout above a prior high, or a gap at the open. */
+export type IgnitionKind = "news" | "breakout" | "gap";
+
+/** Warning marks from the board: broke below a key level, gapped, or trading activity dried up. */
+export type MoverMark = "brokeDown" | "gapped" | "lowActivity";
 
 export interface MoverRow {
+  /** Position on the board, from 1. */
+  rank: number;
   symbol: string;
-  name: string;
   /** Last price in USD, delayed. */
   price: number;
   /** Change versus the previous close, percent. */
   changePct: number;
-  /** Relative volume (量比): volume versus its usual level for this time of day. */
-  relVolume: number;
-  /** Dollar volume traded in the session. */
-  turnoverUsd: number;
-  /** First ignition of the session (US Eastern wall clock, HH:mm) and how often it ignited; null if it never did. */
-  ignition: { time: string; count: number } | null;
+  /** Highest change versus the previous close reached in the session, percent. */
+  highPct: number;
+  /** First ignition of the session (US Eastern wall clock, HH:mm), what set it off and how often it ignited; null if it never did. */
+  ignition: { kind: IgnitionKind; time: string; count: number } | null;
+  /** How strongly the news behind the move scores: positive bullish, negative bearish, 0 for no news. */
+  newsScore: number;
+  /** When the board first listed the stock (US Eastern wall clock, HH:mm:ss). */
+  foundAt: string;
   stage: MoverStage;
-  /** Intraday prices, oldest first. */
-  sparkline: number[];
+  mark: MoverMark | null;
+  /** The headline behind the move, or why there is none. */
+  news: string;
 }
 
 export interface MoverBoard {

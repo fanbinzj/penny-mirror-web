@@ -1,12 +1,14 @@
 /**
- * Sample data for the home page, taken from the design draft (homepage_v2_tradingview_dark.dc.html).
+ * Sample data for the home page, taken from the design canvas 妖镜 首页与个股页 v2 (board 首页 · 上一版, Main-prev.dc.html).
  * Every ticker, company and number here is fictional. Replace with the backend API once it exists.
  */
 import type { Locale } from "@/i18n/routing";
 import { etWallClock, TRADING_SESSIONS, type TradingSession } from "@/lib/market/session";
 import type {
   HomeData,
+  IgnitionKind,
   MoverBoard,
+  MoverMark,
   MoverRow,
   MoverStage,
   MoversSnapshot,
@@ -24,104 +26,112 @@ const DATA_DELAY_MS = 15 * 60 * 1000;
 
 const round = (value: number, digits: number) => Number(value.toFixed(digits));
 
-const COMPANIES: Record<string, Text> = {
-  XAAA: { zh: "示例生物科技", en: "Sample Biotech" },
-  XBBB: { zh: "示例新能源", en: "Sample Clean Energy" },
-  XCCC: { zh: "示例医疗器械", en: "Sample Medical Devices" },
-  XDDD: { zh: "示例航运", en: "Sample Shipping" },
-  XEEE: { zh: "示例软件", en: "Sample Software" },
-  XFFF: { zh: "示例矿业", en: "Sample Mining" },
-  XGGG: { zh: "示例电动车", en: "Sample EV" },
-  XHHH: { zh: "示例制药", en: "Sample Pharma" },
-  XIII: { zh: "示例零售", en: "Sample Retail" },
-  XJJJ: { zh: "示例半导体", en: "Sample Semiconductor" },
-  XKKK: { zh: "示例化工", en: "Sample Chemicals" },
-  XQQQ: { zh: "示例航空", en: "Sample Airlines" },
-  XRRR: { zh: "示例游戏", en: "Sample Gaming" },
-  XSSS: { zh: "示例金融", en: "Sample Financial" },
-  XTTT: { zh: "示例食品", en: "Sample Foods" },
-  XUUU: { zh: "示例通信", en: "Sample Telecom" },
-  XVVV: { zh: "示例 AI", en: "Sample AI" },
-  XWWW: { zh: "示例保险", en: "Sample Insurance" },
-  XYYY: { zh: "示例旅游", en: "Sample Travel" },
-  XZZZ: { zh: "示例物流", en: "Sample Logistics" },
-};
+/** The draft's headlines, with English versions. */
+const NEWS = {
+  zentiqDrones: {
+    zh: "Zentiq 宣布与国防承包商签署无人机芯片合作备忘录",
+    en: "Zentiq signs a drone-chip memorandum with a defense contractor",
+  },
+  kravixAi: { zh: "Kravix 与 AI 制药公司达成联合开发协议（8-K）", en: "Kravix agrees to co-develop drugs with an AI biotech (8-K)" },
+  hadexMerger: {
+    zh: "借壳完成，更名 Hadex Nexus AI 并转型算力业务",
+    en: "Reverse merger closes; renamed Hadex Nexus AI and moving into compute",
+  },
+  brqlEarnings: { zh: "Q3 营收同比翻倍，上调全年指引", en: "Q3 revenue doubles year over year; full-year guidance raised" },
+  pxrbFastTrack: { zh: "候选药物获 FDA 快速通道认定", en: "Drug candidate gets FDA Fast Track designation" },
+  cxtaBreakout: { zh: "无新闻，量比 18 倍突破前高", en: "No news; breaks the prior high on 18× relative volume" },
+  velnSupply: { zh: "8-K：与大型零售商签订三年供货协议", en: "8-K: three-year supply agreement with a major retailer" },
+  nrfeNotice: { zh: "收到纳斯达克最低股价合规通知", en: "Receives a Nasdaq minimum bid price notice" },
+  nrfeRebound: { zh: "收到纳斯达克最低股价合规通知后反弹", en: "Rebounds after a Nasdaq minimum bid price notice" },
+  tqrsSplit: { zh: "无新闻，1:20 合股后第 3 天", en: "No news; day 3 after a 1:20 reverse split" },
+  molaCrypto: { zh: "昨晚更名 Mola Crypto，宣布配置数字资产", en: "Renamed Mola Crypto last night; plans to hold digital assets" },
+  lumqEarnings: {
+    zh: "盘后发布财报：首次实现季度盈利，订单积压创新高",
+    en: "After-hours results: first quarterly profit and a record order backlog",
+  },
+  voxaCloud: { zh: "盘后宣布与云服务商签订多年期合同", en: "Announces a multi-year cloud contract after hours" },
+  wrdnInsider: { zh: "8-K：CEO 公开市场增持 50 万股", en: "8-K: CEO buys 500,000 shares on the open market" },
+  kravixAfterHours: {
+    zh: "日内妖股盘后续航，公司确认无未披露信息",
+    en: "The day's runner keeps going after hours; the company says nothing is undisclosed",
+  },
+  ytrvSplit: { zh: "宣布 1:10 反向拆股将于下周生效", en: "Announces a 1:10 reverse split, effective next week" },
+  zlogBuyback: { zh: "董事会批准 1,000 万美元股票回购", en: "Board approves a $10 million share buyback" },
+  kemxOffering: { zh: "提交 S-1，拟发行最多 2,000 万美元普通股", en: "Files an S-1 to sell up to $20 million of common stock" },
+} satisfies Record<string, Text>;
 
-/** symbol, price, change %, relative volume, turnover (USD), first ignition ("HH:mm", "HH:mm ×n" or null), stage. */
-type RowSeed = readonly [string, number, number, number, number, string | null, MoverStage];
+/**
+ * symbol, price, change %, high %, ignition ("kind HH:mm", "kind HH:mm ×n" or null), news score,
+ * found at (HH:mm:ss), stage, mark, headline.
+ */
+type RowSeed = readonly [
+  string,
+  number,
+  number,
+  number,
+  string | null,
+  number,
+  string,
+  MoverStage,
+  MoverMark | null,
+  keyof typeof NEWS,
+];
 
 const BOARDS: Record<TradingSession, { total: number; ignited: number; rows: readonly RowSeed[] }> = {
   pre: {
     total: 31,
     ignited: 18,
     rows: [
-      ["XBBB", 0.83, 88.4, 24.0, 18.2e6, "04:00", "gapOpen"],
-      ["XAAA", 1.92, 22.3, 41.5, 11.6e6, "06:56", "continuing"],
-      ["XGGG", 2.41, 19.8, 12.2, 5.3e6, "04:00", "continuing"],
-      ["XHHH", 1.55, 15.7, 8.1, 2.2e6, "04:34", "platform"],
-      ["XCCC", 3.3, 12.4, 6.6, 3.9e6, "07:12", "weakening"],
-      ["XJJJ", 4.8, 11.9, 3.1, 1.4e6, "07:03", "continuing"],
-      ["XQQQ", 0.61, 10.2, 5.0, 0.9e6, "08:15", "platform"],
-      ["XRRR", 1.07, 9.6, 4.4, 0.7e6, null, "notIgnited"],
-      ["XSSS", 2.15, 8.8, 3.9, 0.6e6, "08:40", "weakening"],
-      ["XTTT", 0.38, 8.1, 3.2, 0.4e6, null, "notIgnited"],
+      ["ZNTQ", 0.83, 88.4, 112.0, "gap 04:00", 3, "04:01:12", "gapOpen", null, "zentiqDrones"],
+      ["KRVX", 1.92, 22.3, 31.8, "news 06:56 ×3", 4, "06:57:40", "continuing", null, "kravixAi"],
+      ["HDXN", 2.41, 19.8, 26.0, "breakout 04:00", 2, "04:02:03", "continuing", null, "hadexMerger"],
+      ["BRQL", 1.55, 15.7, 22.4, "news 04:34 ×2", 5, "04:35:20", "platform", "lowActivity", "brqlEarnings"],
+      ["PXRB", 3.3, 12.4, 20.1, "news 07:12", 4, "07:13:05", "weakening", "brokeDown", "pxrbFastTrack"],
+      ["CXTA", 4.8, 11.9, 13.0, "breakout 07:03", 0, "07:04:44", "continuing", null, "cxtaBreakout"],
+      ["VELN", 0.61, 10.2, 15.5, "news 08:15", 2, "08:16:02", "platform", null, "velnSupply"],
+      ["NRFE", 1.07, 9.6, 9.9, null, -1, "08:52:31", "notIgnited", null, "nrfeNotice"],
+      ["TQRS", 2.15, 8.8, 14.2, "breakout 08:40", 0, "08:41:18", "weakening", "gapped", "tqrsSplit"],
+      ["MOLA", 0.38, 8.1, 8.4, null, 3, "09:05:09", "notIgnited", null, "molaCrypto"],
     ],
   },
   regular: {
     total: 79,
     ignited: 47,
     rows: [
-      ["XAAA", 2.47, 57.3, 38.2, 84.1e6, "06:56", "weakening"],
-      ["XBBB", 0.83, 53.1, 112.5, 142e6, "04:00", "gapOpen"],
-      ["XCCC", 4.12, 49.9, 21.4, 36.5e6, "04:00", "continuing"],
-      ["XDDD", 1.36, 48.2, 15.0, 12.2e6, "10:40", "platform"],
-      ["XEEE", 3.05, 46.3, 9.8, 9.7e6, "08:30", "continuing"],
-      ["XFFF", 0.47, 38.6, 7.2, 4.1e6, "14:40", "weakening"],
-      ["XGGG", 2.88, 37.1, 18.9, 27.3e6, "04:00", "gapOpen"],
-      ["XHHH", 1.92, 36.1, 6.4, 8.8e6, "04:34 ×2", "continuing"],
-      ["XIII", 0.29, 34.9, 4.1, 2.6e6, null, "notIgnited"],
-      ["XJJJ", 5.61, 30.9, 3.3, 6.0e6, "07:03 ×2", "continuing"],
+      ["KRVX", 2.47, 57.3, 257.9, "news 06:56 ×3", 4, "09:31:05", "weakening", "brokeDown", "kravixAi"],
+      ["ZNTQ", 0.83, 53.1, 666.2, "gap 04:00", 3, "09:31:03", "gapOpen", null, "zentiqDrones"],
+      ["MOLA", 4.12, 49.9, 102.7, "news 04:00", 3, "09:31:04", "continuing", null, "molaCrypto"],
+      ["PXRB", 1.36, 48.2, 86.2, "news 10:40", 4, "10:42:03", "platform", null, "pxrbFastTrack"],
+      ["VELN", 3.05, 46.3, 46.6, "news 08:30 ×2", 2, "09:31:05", "continuing", null, "velnSupply"],
+      ["TQRS", 0.47, 38.6, 38.6, "breakout 14:40", 0, "14:41:12", "weakening", "brokeDown", "tqrsSplit"],
+      ["HDXN", 2.88, 37.1, 68.5, "gap 04:00", 2, "09:31:03", "gapOpen", null, "hadexMerger"],
+      ["BRQL", 1.92, 36.1, 61.9, "news 04:34 ×2", 5, "09:31:05", "continuing", null, "brqlEarnings"],
+      ["CXTA", 0.29, 35.6, 37.9, "breakout 09:02", 0, "10:18:51", "secondWave", "lowActivity", "cxtaBreakout"],
+      ["NRFE", 5.61, 34.9, 80.5, null, -1, "09:31:05", "notIgnited", null, "nrfeRebound"],
     ],
   },
   post: {
     total: 22,
     ignited: 9,
     rows: [
-      ["XUUU", 1.24, 41.0, 19.5, 6.8e6, "16:05", "continuing"],
-      ["XAAA", 2.71, 9.7, 7.3, 3.1e6, "06:56", "platform"],
-      ["XVVV", 3.62, 18.2, 11.0, 4.4e6, "16:32", "continuing"],
-      ["XWWW", 0.92, 14.5, 6.1, 1.2e6, "17:10", "weakening"],
-      ["XFFF", 0.51, 8.5, 2.8, 0.8e6, "14:40", "platform"],
-      ["XYYY", 2.04, 7.9, 2.5, 0.5e6, null, "notIgnited"],
-      ["XZZZ", 1.66, 7.1, 2.2, 0.4e6, "16:48", "weakening"],
-      ["XCCC", 4.3, 4.4, 1.9, 1.0e6, "04:00", "platform"],
-      ["XKKK", 0.73, 4.1, 1.7, 0.3e6, null, "notIgnited"],
-      ["XEEE", 3.12, 2.3, 1.4, 0.6e6, "08:30", "platform"],
+      ["LUMQ", 1.24, 41.0, 52.3, "news 16:05", 5, "16:06:22", "continuing", null, "lumqEarnings"],
+      ["VOXA", 3.62, 18.2, 24.0, "news 16:32 ×2", 4, "16:33:10", "continuing", null, "voxaCloud"],
+      ["WRDN", 0.92, 14.5, 21.7, "news 17:10", 3, "17:11:48", "weakening", "gapped", "wrdnInsider"],
+      ["KRVX", 2.71, 9.7, 12.1, "news 06:56 ×3", 4, "16:00:40", "platform", null, "kravixAfterHours"],
+      ["TQRS", 0.51, 8.5, 9.0, "breakout 14:40", 0, "16:02:15", "platform", null, "tqrsSplit"],
+      ["YTRV", 2.04, 7.9, 8.2, null, 1, "17:40:02", "notIgnited", null, "ytrvSplit"],
+      ["ZLOG", 1.66, 7.1, 11.6, "news 16:48", 2, "16:49:30", "weakening", "brokeDown", "zlogBuyback"],
+      ["MOLA", 4.3, 4.4, 6.0, "news 04:00", 3, "16:01:05", "platform", null, "molaCrypto"],
+      ["KEMX", 0.73, 4.1, 4.5, null, -2, "18:20:44", "notIgnited", null, "kemxOffering"],
+      ["VELN", 3.12, 2.3, 3.0, "news 08:30 ×2", 2, "16:03:10", "platform", null, "velnSupply"],
     ],
   },
 };
 
-/** Sparklines walked exactly as the draft walks them: one generator across the boards, in order. */
-const SPARKLINES = (() => {
-  const random = designRng(7);
-  const lines = {} as Record<TradingSession, number[][]>;
-  for (const session of TRADING_SESSIONS) {
-    lines[session] = BOARDS[session].rows.map(([, price, changePct]) => {
-      const steps = [0];
-      for (let i = 1; i < 24; i++) {
-        steps.push(steps[i - 1] + (random() - 0.42) * 6 + (i === 6 ? changePct * 0.4 : 0));
-      }
-      const previousClose = price / (1 + changePct / 100);
-      return steps.map((step) => round(previousClose * (1 + step / 100), 4));
-    });
-  }
-  return lines;
-})();
-
 function parseIgnition(text: string | null): MoverRow["ignition"] {
   if (!text) return null;
-  const [time, count] = text.split(" ×");
-  return { time, count: count ? Number(count) : 1 };
+  const [kind, time, times] = text.split(" ");
+  return { kind: kind as IgnitionKind, time, count: times ? Number(times.slice(1)) : 1 };
 }
 
 export function mockMoversSnapshot(locale: Locale, now: Date): MoversSnapshot {
@@ -135,16 +145,18 @@ export function mockMoversSnapshot(locale: Locale, now: Date): MoversSnapshot {
       tradeDate,
       total,
       ignited,
-      rows: rows.map(([symbol, price, changePct, relVolume, turnoverUsd, ignition, stage], i) => ({
+      rows: rows.map(([symbol, price, changePct, highPct, ignition, newsScore, foundAt, stage, mark, news], i) => ({
+        rank: i + 1,
         symbol,
-        name: COMPANIES[symbol][locale],
         price,
         changePct,
-        relVolume,
-        turnoverUsd,
+        highPct,
         ignition: parseIgnition(ignition),
+        newsScore,
+        foundAt,
         stage,
-        sparkline: SPARKLINES[session][i],
+        mark,
+        news: NEWS[news][locale],
       })),
     };
   }

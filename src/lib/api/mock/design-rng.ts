@@ -1,6 +1,6 @@
 /**
- * The seeded generator the design draft uses for its sample sparklines and equity curve,
- * kept so the mock renders exactly like the mock-ups.
+ * The seeded generator the design draft uses for its sample equity curve,
+ * kept so the mock renders exactly like the mock-up.
  */
 export function designRng(seed: number): () => number {
   let state = seed;

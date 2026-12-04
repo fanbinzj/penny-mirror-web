@@ -12,7 +12,7 @@ export async function SiteHeader() {
 
   return (
     <header className="border-b border-border">
-      <div className="mx-auto flex min-h-[60px] max-w-[1368px] flex-wrap items-center gap-7 px-6">
+      <div className="mx-auto flex min-h-[60px] max-w-[1448px] flex-wrap items-center gap-7 px-6">
         <Link
           href="/"
           aria-label={t("home")}

@@ -6,7 +6,7 @@ export function ChangeChip({ value }: { value: number }) {
   return (
     <span
       className={cn(
-        "inline-block min-w-[62px] rounded-sm px-2 py-[3px] font-semibold",
+        "inline-block min-w-[62px] rounded-md px-2 py-[3px] font-bold",
         value >= 0 ? "bg-up-soft text-up" : "bg-down-soft text-down",
       )}
     >

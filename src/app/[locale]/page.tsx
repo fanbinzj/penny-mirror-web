@@ -10,7 +10,7 @@ export default async function HomePage() {
   const data = await getHomeData();
 
   return (
-    <main className="mx-auto flex w-full max-w-[1368px] flex-1 flex-col gap-14 px-6 pt-7 pb-6">
+    <main className="mx-auto flex w-full max-w-[1448px] flex-1 flex-col gap-14 px-6 pt-7 pb-6">
       <MoversSection snapshot={data.movers} renderedAt={data.generatedAt} />
       <div className="flex flex-wrap items-start gap-10">
         <VotesSection polls={data.votes.polls} leaders={data.votes.leaders} />

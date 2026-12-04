@@ -15,6 +15,12 @@ export function formatPercent(value: number, fractionDigits = 0): string {
   return `${value < 0 && Number(magnitude) !== 0 ? MINUS : ""}${magnitude}%`;
 }
 
+/** A news score: "+4", "−1", or "—" when there is no news. */
+export function formatScore(value: number): string {
+  if (value === 0) return "—";
+  return `${value > 0 ? "+" : MINUS}${Math.abs(value)}`;
+}
+
 /** "$2.47"; sub-dime prices keep four decimals. */
 export function formatPrice(value: number): string {
   return `$${value.toFixed(value < 0.1 ? 4 : 2)}`;

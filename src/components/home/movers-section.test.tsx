@@ -31,16 +31,46 @@ describe("MoversSection", () => {
     expect(panel("盘后").getByText("未开始 · 上一交易日")).toBeInTheDocument();
   });
 
-  it("shows the full regular board with Chinese number formats", () => {
+  it("shows the top three as cards with ignition, high, found time, mark and headline", () => {
+    renderAt("2026-12-01T15:42:00Z");
+    const first = within(panel("盘中").getByText("KRVX").closest("a")!);
+    expect(first.getByText("+57.3%")).toBeInTheDocument();
+    expect(first.getByText("新闻 06:56 ×3")).toBeInTheDocument();
+    expect(first.getByText("最高 +257.9% · 发现 09:31:05")).toBeInTheDocument();
+    expect(first.getByText("跌破")).toBeInTheDocument();
+    expect(first.getByText("Kravix 与 AI 制药公司达成联合开发协议（8-K）")).toBeInTheDocument();
+  });
+
+  it("lists the rest of the board in the table, from rank 4", () => {
     renderAt("2026-12-01T15:42:00Z");
     const table = within(panel("盘中").getByRole("table"));
-    const first = within(table.getAllByRole("row")[1]);
-    expect(first.getByText("XAAA")).toBeInTheDocument();
-    expect(first.getByText("$2.47")).toBeInTheDocument();
-    expect(first.getByText("+57.3%")).toBeInTheDocument();
-    expect(first.getByText("$8410万")).toBeInTheDocument();
-    expect(first.getByText("走弱")).toBeInTheDocument();
-    expect(table.getByText("04:34 ×2")).toBeInTheDocument();
+    const rows = table.getAllByRole("row");
+    expect(rows).toHaveLength(1 + 7);
+    const fourth = within(rows[1]);
+    expect(fourth.getByText("4")).toBeInTheDocument();
+    expect(fourth.getByText("PXRB")).toBeInTheDocument();
+    expect(fourth.getByText("$1.36")).toBeInTheDocument();
+    expect(fourth.getByText("候选药物获 FDA 快速通道认定")).toBeInTheDocument();
+    expect(fourth.getByText("+48.2%")).toBeInTheDocument();
+    expect(fourth.getByText("+86.2%")).toBeInTheDocument();
+    expect(fourth.getByText("新闻 10:40")).toBeInTheDocument();
+    expect(fourth.getByText("+4")).toBeInTheDocument();
+    expect(fourth.getByText("10:42:03")).toBeInTheDocument();
+    expect(fourth.getByText("平台")).toBeInTheDocument();
+    // NRFE never ignited: both its ignition and its stage say so, and its news scores bearish.
+    const last = within(rows[7]);
+    expect(last.getAllByText("未点火")).toHaveLength(2);
+    expect(last.getByText("−1")).toBeInTheDocument();
+  });
+
+  it("shows side boards as compact lists with ignition, marks and headline", () => {
+    renderAt("2026-12-01T15:42:00Z");
+    const pre = panel("盘前");
+    expect(pre.getByText("代码 / 新闻")).toBeInTheDocument();
+    const brql = within(pre.getByText("BRQL").closest("a")!);
+    expect(brql.getByText("新闻 04:34 ×2")).toBeInTheDocument();
+    expect(brql.getByText("活跃低")).toBeInTheDocument();
+    expect(brql.getByText("+15.7%")).toBeInTheDocument();
   });
 
   it("emphasises the after-hours final board when the market is closed", () => {
@@ -48,13 +78,18 @@ describe("MoversSection", () => {
     expect(screen.getByText("休市")).toBeInTheDocument();
     expect(panel("盘后").getByRole("table")).toBeInTheDocument();
     expect(panel("盘后").getByText("已结束 · 最终榜")).toBeInTheDocument();
+    expect(panel("盘后").getByText("LUMQ")).toBeInTheDocument();
   });
 
-  it("speaks English with K/M/B amounts", () => {
+  it("speaks English", () => {
     renderAt("2026-12-01T12:00:00Z", "en"); // 07:00 ET, pre-market
     expect(screen.getByText("Pre-market open")).toBeInTheDocument();
-    const table = within(panel("Pre-market").getByRole("table"));
-    expect(table.getByText("$18.2M")).toBeInTheDocument();
-    expect(table.getByText("Sample Clean Energy")).toBeInTheDocument();
+    const pre = panel("Pre-market");
+    expect(pre.getByText("Gap 04:00")).toBeInTheDocument();
+    expect(pre.getByText("High +112.0% · Found 04:01:12")).toBeInTheDocument();
+    const table = within(pre.getByRole("table"));
+    expect(table.getByText("Breakout 08:40")).toBeInTheDocument();
+    expect(table.getByText("Gapped")).toBeInTheDocument();
+    expect(table.getByText("No news; day 3 after a 1:20 reverse split")).toBeInTheDocument();
   });
 });

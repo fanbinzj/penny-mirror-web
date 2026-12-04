@@ -6,8 +6,17 @@ import {
   formatMultiple,
   formatPercent,
   formatPrice,
+  formatScore,
   formatSignedPercent,
 } from "./format";
+
+describe("formatScore", () => {
+  it("signs news scores and shows a dash for no news", () => {
+    expect(formatScore(4)).toBe("+4");
+    expect(formatScore(-2)).toBe("−2");
+    expect(formatScore(0)).toBe("—");
+  });
+});
 
 describe("percentages", () => {
   it("signs changes with a plus or a true minus", () => {

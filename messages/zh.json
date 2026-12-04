@@ -59,24 +59,35 @@
     "expand": "展开 →",
     "columns": {
       "rank": "#",
-      "symbol": "代码",
-      "price": "价格",
-      "change": "涨幅",
-      "relVolume": "量比",
-      "turnover": "成交额",
+      "symbolNews": "代码 / 新闻",
+      "change": "现涨幅",
+      "changeShort": "涨幅",
+      "high": "最高",
       "ignition": "点火",
-      "stage": "阶段",
-      "trend": "走势"
+      "score": "分数",
+      "found": "发现",
+      "stageMark": "阶段 · 标记"
     },
     "stages": {
       "gapOpen": "开盘跳空",
       "continuing": "延续",
       "platform": "平台",
       "weakening": "走弱",
+      "secondWave": "第二波",
       "notIgnited": "未点火"
     },
-    "compactMeta": "{price} · 量比 {relVolume}",
-    "trendLabel": "{symbol} 走势"
+    "ignitionKinds": {
+      "news": "新闻",
+      "breakout": "突破",
+      "gap": "跳空"
+    },
+    "noIgnition": "未点火",
+    "marks": {
+      "brokeDown": "跌破",
+      "gapped": "断档",
+      "lowActivity": "活跃低"
+    },
+    "highFound": "最高 {high} · 发现 {found}"
   },
   "Votes": {
     "title": "猜涨跌",

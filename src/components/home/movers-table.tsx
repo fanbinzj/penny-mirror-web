@@ -1,117 +1,100 @@
 "use client";
 
 import { createColumnHelper, metaHelper, tableFeatures, useTable } from "@tanstack/react-table";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { ChangeChip } from "@/components/market/change-chip";
-import { Sparkline } from "@/components/market/sparkline";
-import { STAGE_TONE } from "@/components/market/tones";
-import { Badge } from "@/components/ui/badge";
+import { IgnitionBadge, MarkBadge, NewsScore, StageBadge } from "@/components/market/mover-badges";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Link } from "@/i18n/navigation";
 import type { MoverRow } from "@/lib/api/types";
-import { formatCompactUsd, formatPrice } from "@/lib/format";
+import { formatPrice, formatSignedPercent } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-/** Classes shared by a column's header and body cells (alignment, edge padding). */
+/** Classes shared by a column's header and body cells (alignment, width, edge padding). */
 type ColumnMeta = { className?: string };
 
 const features = tableFeatures({ columnMeta: metaHelper<ColumnMeta>() });
 const column = createColumnHelper<typeof features, MoverRow>();
 
-type ColumnKey = "rank" | "symbol" | "price" | "change" | "relVolume" | "turnover" | "ignition" | "stage" | "trend";
+type ColumnKey = "rank" | "symbolNews" | "change" | "high" | "ignition" | "score" | "found" | "stageMark";
 
 function ColumnTitle({ name }: { name: ColumnKey }) {
   const t = useTranslations("Movers.columns");
   return t(name);
 }
 
-function SymbolCell({ row }: { row: MoverRow }) {
+function SymbolNewsCell({ row }: { row: MoverRow }) {
   return (
-    <Link href={`/stock/${row.symbol}`} className="flex flex-col gap-px text-foreground">
-      <span className="text-[15px] font-bold">{row.symbol}</span>
-      <span className="max-w-56 truncate text-xs text-muted-foreground">{row.name}</span>
+    <Link href={`/stock/${row.symbol}`} className="flex min-w-0 flex-col gap-[3px] text-foreground">
+      <span className="flex items-baseline gap-2">
+        <span className="text-[15px] font-bold">{row.symbol}</span>
+        <span className="text-xs text-muted-foreground">{formatPrice(row.price)}</span>
+      </span>
+      <span title={row.news} className="truncate text-xs text-muted-foreground">
+        {row.news}
+      </span>
     </Link>
   );
 }
 
-function TurnoverCell({ value }: { value: number }) {
-  return formatCompactUsd(value, useLocale());
-}
-
-function StageCell({ stage }: { stage: MoverRow["stage"] }) {
-  const t = useTranslations("Movers.stages");
-  return (
-    <Badge variant={STAGE_TONE[stage]} size="tag">
-      {t(stage)}
-    </Badge>
-  );
-}
-
-function TrendCell({ row }: { row: MoverRow }) {
-  const t = useTranslations("Movers");
-  return <Sparkline values={row.sparkline} rising={row.changePct >= 0} label={t("trendLabel", { symbol: row.symbol })} />;
-}
-
 const columns = column.columns([
-  column.display({
-    id: "rank",
+  column.accessor("rank", {
     header: () => <ColumnTitle name="rank" />,
-    cell: ({ row }) => row.index + 1,
-    meta: { className: "w-6 pl-4 text-muted-foreground" },
+    cell: ({ row }) => row.original.rank,
+    meta: { className: "w-11 pr-1.5 pl-4 align-top text-muted-foreground" },
   }),
   column.accessor("symbol", {
-    header: () => <ColumnTitle name="symbol" />,
-    cell: ({ row }) => <SymbolCell row={row.original} />,
-  }),
-  column.accessor("price", {
-    header: () => <ColumnTitle name="price" />,
-    cell: ({ row }) => formatPrice(row.original.price),
-    meta: { className: "text-right font-medium" },
+    header: () => <ColumnTitle name="symbolNews" />,
+    cell: ({ row }) => <SymbolNewsCell row={row.original} />,
+    // Takes whatever width is left, so a long headline is cut short instead of widening the table.
+    meta: { className: "w-full max-w-0" },
   }),
   column.accessor("changePct", {
     header: () => <ColumnTitle name="change" />,
     cell: ({ row }) => <ChangeChip value={row.original.changePct} />,
     meta: { className: "text-right" },
   }),
-  column.accessor("relVolume", {
-    header: () => <ColumnTitle name="relVolume" />,
-    cell: ({ row }) => row.original.relVolume.toFixed(1),
-    meta: { className: "text-right" },
-  }),
-  column.accessor("turnoverUsd", {
-    header: () => <ColumnTitle name="turnover" />,
-    cell: ({ row }) => <TurnoverCell value={row.original.turnoverUsd} />,
-    meta: { className: "text-right" },
+  column.accessor("highPct", {
+    header: () => <ColumnTitle name="high" />,
+    cell: ({ row }) => formatSignedPercent(row.original.highPct),
+    meta: { className: "text-right text-muted-foreground" },
   }),
   column.accessor("ignition", {
     header: () => <ColumnTitle name="ignition" />,
-    cell: ({ row }) => {
-      const ignition = row.original.ignition;
-      if (!ignition) return "—";
-      return ignition.count > 1 ? `${ignition.time} ×${ignition.count}` : ignition.time;
-    },
-    meta: { className: "pl-4" },
+    cell: ({ row }) => <IgnitionBadge ignition={row.original.ignition} />,
+    meta: { className: "pl-3.5" },
   }),
-  column.accessor("stage", {
-    header: () => <ColumnTitle name="stage" />,
-    cell: ({ row }) => <StageCell stage={row.original.stage} />,
+  column.accessor("newsScore", {
+    header: () => <ColumnTitle name="score" />,
+    cell: ({ row }) => <NewsScore score={row.original.newsScore} />,
+    meta: { className: "text-right" },
+  }),
+  column.accessor("foundAt", {
+    header: () => <ColumnTitle name="found" />,
+    cell: ({ row }) => row.original.foundAt,
+    meta: { className: "text-muted-foreground" },
   }),
   column.display({
-    id: "trend",
-    header: () => <ColumnTitle name="trend" />,
-    cell: ({ row }) => <TrendCell row={row.original} />,
+    id: "stageMark",
+    header: () => <ColumnTitle name="stageMark" />,
+    cell: ({ row }) => (
+      <span className="inline-flex items-center gap-1">
+        <StageBadge stage={row.original.stage} />
+        <MarkBadge mark={row.original.mark} />
+      </span>
+    ),
     meta: { className: "pr-4" },
   }),
 ]);
 
 const rowId = (row: MoverRow) => row.symbol;
 
-/** The emphasised session's board: the full table. */
+/** The emphasised session's board below its top three: the full table. */
 export function MoversTable({ rows }: { rows: MoverRow[] }) {
   const table = useTable({ features, columns, data: rows, getRowId: rowId });
 
   return (
-    <Table className="min-w-[640px]">
+    <Table className="min-w-[700px]">
       <TableHeader>
         {table.getHeaderGroups().map((group) => (
           <TableRow key={group.id} className="hover:bg-transparent">

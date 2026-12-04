@@ -28,14 +28,33 @@ test("the movers board follows the US Eastern clock", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText("盘中进行中", { exact: true })).toBeVisible();
   await expect(page.locator("#movers table")).toHaveCount(1);
-  await expect(page.locator("#movers table")).toContainText("XAAA");
+  // The top three are cards above the table; the table starts at rank 4.
+  await expect(page.locator("#movers ol").first()).toContainText("KRVX");
+  await expect(page.locator("#movers table")).toContainText("PXRB");
+});
+
+test("long headlines never push a row's change out of its panel", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-01T15:42:00Z") });
+  await page.goto("/");
+  await expect(page.getByText("盘中进行中", { exact: true })).toBeVisible();
+  const overflowing = await page.evaluate(() =>
+    [...document.querySelectorAll("#movers h2")].flatMap((heading) => {
+      const panel = heading.parentElement!.parentElement!;
+      const edge = panel.getBoundingClientRect().right;
+      return [...panel.querySelectorAll("ol a")]
+        .filter((row) => row.lastElementChild!.getBoundingClientRect().right > edge + 0.5)
+        .map((row) => row.textContent);
+    }),
+  );
+  expect(overflowing).toEqual([]);
 });
 
 test("the movers board shows the final after-hours board on a market holiday", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-11-26T15:00:00Z") }); // Thanksgiving
   await page.goto("/");
   await expect(page.getByText("休市", { exact: true })).toBeVisible();
-  await expect(page.locator("#movers table")).toContainText("XUUU");
+  await expect(page.locator("#movers table")).toContainText("KRVX");
+  await expect(page.locator("#movers")).toContainText("LUMQ");
 });
 
 test("switches between Chinese and English", async ({ page }) => {

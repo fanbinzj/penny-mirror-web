@@ -2,13 +2,14 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
-import { PANEL_STATUS_TONE } from "@/components/market/tones";
+import { IgnitionBadge, MarkBadge } from "@/components/market/mover-badges";
+import { directionText, PANEL_STATUS_TONE } from "@/components/market/tones";
 import { Badge } from "@/components/ui/badge";
 import { useClientMinute, useDevPhaseOverride } from "@/hooks/use-market-clock";
 import { Link } from "@/i18n/navigation";
 import { fetchMoversSnapshot } from "@/lib/api/client";
 import type { MoverBoard, MoverRow, MoversSnapshot } from "@/lib/api/types";
-import { formatPrice, formatSignedPercent } from "@/lib/format";
+import { formatSignedPercent } from "@/lib/format";
 import { layoutPanels, type PanelLayout } from "@/lib/market/movers-layout";
 import { formatEtClock, formatLocalClock, marketPhase } from "@/lib/market/session";
 import { cn } from "@/lib/utils";
@@ -16,14 +17,17 @@ import { MoversTable } from "./movers-table";
 
 const REFRESH_MS = 60_000;
 
+/** The emphasised board shows its top three as cards and the rest in the table. */
+const TOP_CARDS = 3;
+
 /**
  * Wide screens keep the draft's chronological row (earlier | running | later). When the panels
- * wrap (the row needs about 1240px), the emphasised board comes first so readers see it without scrolling.
+ * wrap (the row needs about 1340px), the emphasised board comes first so readers see it without scrolling.
  */
 const ORDER_CLASS: Record<PanelLayout["order"], string> = {
-  [-1]: "xl:-order-1",
-  0: "-order-1 xl:order-0",
-  1: "xl:order-1",
+  [-1]: "min-[1340px]:-order-1",
+  0: "-order-1 min-[1340px]:order-0",
+  1: "min-[1340px]:order-1",
 };
 
 /**
@@ -92,7 +96,7 @@ function MoversPanel({ layout, board, asOf }: { layout: PanelLayout; board: Move
     <div
       className={cn(
         "flex min-w-0 flex-col overflow-hidden rounded-panel bg-card",
-        layout.focus ? "flex-[2.6_1_640px] shadow-[inset_0_3px_0_var(--primary)]" : "flex-[1_1_260px] opacity-92",
+        layout.focus ? "flex-[3_1_700px] shadow-[inset_0_3px_0_var(--primary)]" : "flex-[1_1_280px] opacity-92",
         ORDER_CLASS[layout.order],
       )}
     >
@@ -107,7 +111,14 @@ function MoversPanel({ layout, board, asOf }: { layout: PanelLayout; board: Move
           {layout.focus ? `${count} · ${t("asOf", { time: asOf })}` : count}
         </span>
       </div>
-      {layout.focus ? <MoversTable rows={board.rows} /> : <CompactBoard rows={board.rows} />}
+      {layout.focus ? (
+        <>
+          <TopMovers rows={board.rows.slice(0, TOP_CARDS)} />
+          <MoversTable rows={board.rows.slice(TOP_CARDS)} />
+        </>
+      ) : (
+        <CompactBoard rows={board.rows} />
+      )}
       <Link
         href={{ pathname: "/movers", query: { session: layout.session } }}
         className="mt-auto block border-t border-border px-4 py-3 text-[13px] font-medium text-primary-text"
@@ -118,33 +129,67 @@ function MoversPanel({ layout, board, asOf }: { layout: PanelLayout; board: Move
   );
 }
 
-/** A side session's board: symbol, price, relative volume and change only. */
+/** The emphasised board's top three, as cards with their headline. */
+function TopMovers({ rows }: { rows: MoverRow[] }) {
+  const t = useTranslations("Movers");
+  return (
+    <ol className="grid grid-cols-[repeat(auto-fit,minmax(210px,1fr))] gap-2.5 px-4 pt-3.5 pb-1.5">
+      {rows.map((row) => (
+        <li key={row.symbol} className="min-w-0">
+          <Link
+            href={`/stock/${row.symbol}`}
+            className="flex h-full min-w-0 flex-col gap-1.5 rounded-xl bg-background px-3.5 py-3 text-foreground hover:no-underline"
+          >
+            <span className="flex items-baseline gap-2.5">
+              <span className="text-[22px] font-black text-warn">{row.rank}</span>
+              <span className="text-xl font-bold">{row.symbol}</span>
+              <span className={cn("text-xl font-bold", directionText(row.changePct))}>
+                {formatSignedPercent(row.changePct)}
+              </span>
+            </span>
+            <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+              <IgnitionBadge ignition={row.ignition} />
+              <span>{t("highFound", { high: formatSignedPercent(row.highPct), found: row.foundAt })}</span>
+              <MarkBadge mark={row.mark} />
+            </span>
+            <span className="line-clamp-2 text-[13px] leading-[1.5]">{row.news}</span>
+          </Link>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** A side session's board: symbol, ignition, marks and headline, with the change. */
 function CompactBoard({ rows }: { rows: MoverRow[] }) {
   const t = useTranslations("Movers");
   return (
     <div className="flex flex-auto flex-col">
       <div aria-hidden="true" className="flex gap-2.5 px-4 py-2.5 text-xs text-muted-foreground">
         <span className="w-[18px]">{t("columns.rank")}</span>
-        <span className="flex-1">{t("columns.symbol")}</span>
-        <span>{t("columns.change")}</span>
+        <span className="flex-1">{t("columns.symbolNews")}</span>
+        <span>{t("columns.changeShort")}</span>
       </div>
       <ol className="flex flex-auto flex-col">
-        {rows.map((row, i) => (
+        {rows.map((row) => (
           <li key={row.symbol} className="flex flex-auto">
             <Link
               href={`/stock/${row.symbol}`}
-              className="flex flex-auto items-center gap-2.5 border-t border-border px-4 py-2.5 text-foreground hover:bg-row-hover"
+              // min-w-0 lets the row shrink to the panel, so a long headline is cut short instead of pushing the change out.
+              className="flex min-w-0 flex-auto items-center gap-2.5 border-t border-border px-4 py-[9px] text-foreground hover:bg-row-hover"
             >
-              <span className="w-[18px] text-xs text-muted-foreground">{i + 1}</span>
-              <span className="flex min-w-0 flex-1 flex-col gap-px">
-                <span className="font-bold">{row.symbol}</span>
-                <span className="text-xs text-muted-foreground">
-                  {t("compactMeta", { price: formatPrice(row.price), relVolume: row.relVolume.toFixed(1) })}
+              <span className="w-[18px] text-xs text-muted-foreground">{row.rank}</span>
+              <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="font-bold">{row.symbol}</span>
+                  <IgnitionBadge ignition={row.ignition} />
+                  <MarkBadge mark={row.mark} />
+                </span>
+                <span title={row.news} className="truncate text-xs text-muted-foreground">
+                  {row.news}
                 </span>
               </span>
-              <span className={cn("font-semibold", row.changePct >= 0 ? "text-up" : "text-down")}>
-                {formatSignedPercent(row.changePct)}
-              </span>
+              <span className={cn("font-bold", directionText(row.changePct))}>{formatSignedPercent(row.changePct)}</span>
             </Link>
           </li>
         ))}

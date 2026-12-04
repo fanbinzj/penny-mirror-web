@@ -39,7 +39,7 @@ e2e/                         Playwright tests
 
 ## Conventions
 
-- **Design source.** The home page implements `homepage_v2_tradingview_dark.dc.html` (TradingView-style dark draft). Its three themes (深色 / 浅色 / 黑金) and both colour schemes (绿涨红跌 / 红涨绿跌) are reader settings in the footer, stored in the `yj-theme` / `yj-updown` cookies.
+- **Design source.** The home page implements the 首页 · 上一版 board (`Main-prev.dc.html`) of the 妖镜 首页与个股页 v2 design canvas, including its news-driven movers board (top-three cards, headline, ignition type, news score, found time, marks). The canvas also holds 首页 · 新版 (not used), 异动榜 and 个股页, the designs for the next pages. The draft's three themes (深色 / 浅色 / 黑金) and both colour schemes (绿涨红跌 / 红涨绿跌) are reader settings in the footer, stored in the `yj-theme` / `yj-updown` cookies.
 - **Colours.** Use the tokens in `src/app/globals.css` (`bg-card`, `text-muted-foreground`, `text-primary-text`, …). Never hard-code a rising or falling colour: use `text-up` / `text-down` (and `bg-up-soft` / `bg-down-soft`), which follow the reader's setting.
 - **Numbers and times.** Format through `src/lib/format.ts`: Chinese amounts use 万 / 亿, English ones K / M / B. Market times are US Eastern; the movers header also shows the reader's local time. Market data is delayed at least 15 minutes, and pages say so.
 - **Data.** Pages read through `src/lib/api/*` (`'use cache'` with `cacheLife("minutes")`, so the home page regenerates about once a minute). Today these read `src/lib/api/mock`; when the backend API is ready, replace the mock calls there and keep the types in `src/lib/api/types.ts` in line with the API.

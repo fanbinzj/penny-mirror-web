@@ -59,24 +59,35 @@
     "expand": "Expand →",
     "columns": {
       "rank": "#",
-      "symbol": "Symbol",
-      "price": "Price",
+      "symbolNews": "Symbol / News",
       "change": "Change",
-      "relVolume": "Rel vol",
-      "turnover": "Turnover",
+      "changeShort": "Change",
+      "high": "High",
       "ignition": "Ignition",
-      "stage": "Stage",
-      "trend": "Trend"
+      "score": "Score",
+      "found": "Found",
+      "stageMark": "Stage · Mark"
     },
     "stages": {
       "gapOpen": "Gap up",
       "continuing": "Continuing",
       "platform": "Basing",
       "weakening": "Fading",
+      "secondWave": "Second wave",
       "notIgnited": "No ignition"
     },
-    "compactMeta": "{price} · Rel vol {relVolume}",
-    "trendLabel": "{symbol} trend"
+    "ignitionKinds": {
+      "news": "News",
+      "breakout": "Breakout",
+      "gap": "Gap"
+    },
+    "noIgnition": "No ignition",
+    "marks": {
+      "brokeDown": "Broke down",
+      "gapped": "Gapped",
+      "lowActivity": "Low activity"
+    },
+    "highFound": "High {high} · Found {found}"
   },
   "Votes": {
     "title": "Up or Down",
