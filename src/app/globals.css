@@ -1,0 +1,170 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* The dark and black-gold themes both drive shadcn's `dark:` variant. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *, [data-theme="gold"], [data-theme="gold"] *));
+
+/*
+ * Colour tokens. Names follow shadcn/ui; the design draft's names map as:
+ *   bg → background   panel → card   hover → accent / muted / secondary   line → border / input
+ *   text → foreground   sub → muted-foreground   accent → primary   onAccent → primary-foreground
+ *   accentText → primary-text   accentSoft → primary-soft   warn / warnSoft / neutralSoft / onColor keep their names.
+ * "up" and "down" are never a fixed hue: they follow the reader's 涨跌颜色 setting (data-updown).
+ */
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #0f0f10;
+  --foreground: #f5f5f5;
+  --card: #1a1a1c;
+  --popover: #1a1a1c;
+  --accent: #222225;
+  --border: #2a2a2e;
+  --muted-foreground: #a1a1a6;
+  --primary: #2962ff;
+  --primary-foreground: #ffffff;
+  --primary-text: #7ea6ff;
+  --primary-soft: #17244a;
+  --warn: #f5a524;
+  --warn-soft: #3a2a12;
+  --neutral-soft: #2a2a2e;
+  --on-color: #0f0f10;
+  --green: #2bc48a;
+  --green-soft: #12352b;
+  --red: #ff5a5f;
+  --red-soft: #3d1a1d;
+  --row-hover: rgb(255 255 255 / 0.04);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --background: #ffffff;
+  --foreground: #131722;
+  --card: #f2f4f8;
+  --popover: #ffffff;
+  --accent: #eef1f6;
+  --border: #e3e6ec;
+  --muted-foreground: #5d606b;
+  --primary: #2962ff;
+  --primary-foreground: #ffffff;
+  --primary-text: #1e53e5;
+  --primary-soft: #e3ebff;
+  --warn: #a65300;
+  --warn-soft: #fff1e0;
+  --neutral-soft: #eef0f3;
+  --on-color: #ffffff;
+  --green: #067a66;
+  --green-soft: #ddf3ee;
+  --red: #d81e2c;
+  --red-soft: #fde3e5;
+  --row-hover: rgb(19 23 34 / 0.04);
+}
+
+:root[data-theme="gold"] {
+  color-scheme: dark;
+  --background: #0e1116;
+  --foreground: #e6e8eb;
+  --card: #161b22;
+  --popover: #161b22;
+  --accent: #1c222b;
+  --border: #262c36;
+  --muted-foreground: #9aa3ae;
+  --primary: #f5b83d;
+  --primary-foreground: #14110a;
+  --primary-text: #f5b83d;
+  --primary-soft: #2a2113;
+  --warn: #ff9f5a;
+  --warn-soft: #2e1e12;
+  --neutral-soft: #1f252e;
+  --on-color: #0e1116;
+  --green: #34c77b;
+  --green-soft: #13301f;
+  --red: #f26b6b;
+  --red-soft: #3a1a1c;
+  --row-hover: rgb(255 255 255 / 0.04);
+}
+
+/* Tokens derived from the theme values above. */
+:root {
+  --card-foreground: var(--foreground);
+  --popover-foreground: var(--foreground);
+  --secondary: var(--accent);
+  --secondary-foreground: var(--foreground);
+  --muted: var(--accent);
+  --accent-foreground: var(--foreground);
+  --input: var(--border);
+  --ring: var(--primary);
+  --destructive: var(--red);
+  --radius: 0.5rem;
+  --up: var(--green);
+  --up-soft: var(--green-soft);
+  --down: var(--red);
+  --down-soft: var(--red-soft);
+}
+
+:root[data-updown="red-up"] {
+  --up: var(--red);
+  --up-soft: var(--red-soft);
+  --down: var(--green);
+  --down-soft: var(--green-soft);
+}
+
+@theme inline {
+  --font-sans: var(--font-plex-sans), var(--font-noto-sc), "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-heading: var(--font-sans);
+  --radius-panel: 18px;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-text: var(--primary-text);
+  --color-primary-soft: var(--primary-soft);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-neutral-soft: var(--neutral-soft);
+  --color-on-color: var(--on-color);
+  --color-up: var(--up);
+  --color-up-soft: var(--up-soft);
+  --color-down: var(--down);
+  --color-down-soft: var(--down-soft);
+  --color-row-hover: var(--row-hover);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-size: 14px;
+    /* The design is laid out with the browser's default line height; long copy sets its own. */
+    line-height: normal;
+    font-variant-numeric: tabular-nums;
+  }
+  a:hover {
+    text-decoration-line: underline;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}

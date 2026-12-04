@@ -1,0 +1,161 @@
+{
+  "Metadata": {
+    "title": "妖镜",
+    "titleTemplate": "%s · 妖镜",
+    "description": "美股小盘股异动榜、猜涨跌、模拟复盘和统计工具。行情至少延迟 15 分钟，仅供参考，不构成投资建议。"
+  },
+  "Header": {
+    "brand": "妖镜",
+    "home": "妖镜首页",
+    "searchLabel": "搜索股票",
+    "searchPlaceholder": "搜索代码或公司名",
+    "switchLanguage": "切换语言",
+    "login": "登录"
+  },
+  "Nav": {
+    "label": "主导航",
+    "home": "首页",
+    "movers": "异动榜",
+    "votes": "猜涨跌",
+    "replay": "模拟复盘",
+    "onThisDay": "历史上的今天",
+    "statsLab": "统计实验室",
+    "strategy": "AI 自建策略"
+  },
+  "Footer": {
+    "disclaimer": "妖镜提供的所有数据和信息仅供参考，不构成任何投资建议。行情数据至少延迟 15 分钟。小盘股波动剧烈，请自行判断风险。",
+    "theme": "主题",
+    "themes": {
+      "dark": "深色",
+      "light": "浅色",
+      "gold": "黑金"
+    },
+    "upDown": "涨跌颜色",
+    "upDownSchemes": {
+      "green-up": "绿涨红跌",
+      "red-up": "红涨绿跌"
+    }
+  },
+  "Movers": {
+    "title": "异动榜",
+    "hours": "盘前 04:00–09:30 · 盘中 09:30–16:00 · 盘后 16:00–20:00（美东）· 示例数据",
+    "sessions": {
+      "pre": "盘前",
+      "regular": "盘中",
+      "post": "盘后"
+    },
+    "statusLive": "{session}进行中",
+    "statusClosed": "休市",
+    "clock": "美东 {et} · 延迟 15 分钟",
+    "clockWithLocal": "美东 {et} · 本地 {local} · 延迟 15 分钟",
+    "panelStatus": {
+      "live": "进行中",
+      "done": "已结束 · 最终榜",
+      "upcoming": "未开始 · 上一交易日"
+    },
+    "count": "{total} 只 · {ignited} 个点火",
+    "asOf": "截至 {time}",
+    "viewFull": "查看完整{session}榜 →",
+    "expand": "展开 →",
+    "columns": {
+      "rank": "#",
+      "symbol": "代码",
+      "price": "价格",
+      "change": "涨幅",
+      "relVolume": "量比",
+      "turnover": "成交额",
+      "ignition": "点火",
+      "stage": "阶段",
+      "trend": "走势"
+    },
+    "stages": {
+      "gapOpen": "开盘跳空",
+      "continuing": "延续",
+      "platform": "平台",
+      "weakening": "走弱",
+      "notIgnited": "未点火"
+    },
+    "compactMeta": "{price} · 量比 {relVolume}",
+    "trendLabel": "{symbol} 走势"
+  },
+  "Votes": {
+    "title": "猜涨跌",
+    "subtitle": "猜收盘价高于还是低于现价 · 16:00 揭晓",
+    "meta": "现价 {price} · {count} 人",
+    "up": "看涨",
+    "down": "看跌",
+    "upShare": "看涨 {pct}",
+    "downShare": "看跌 {pct}",
+    "leaderboard": "本周准确率榜",
+    "calls": "{count} 次"
+  },
+  "Replay": {
+    "title": "模拟复盘",
+    "subtitle": "按分钟回放历史异动",
+    "tradeDate": "交易日",
+    "stock": "股票",
+    "topOfDay": "当日榜首 {symbol}",
+    "speed": "回放速度",
+    "start": "开始复盘",
+    "recent": "我的最近复盘"
+  },
+  "OnThisDay": {
+    "title": "历史上的今天",
+    "date": "{month} 月 {day} 日",
+    "peak": "最高 {pct}",
+    "after30d": "之后 30 日"
+  },
+  "StatsLab": {
+    "title": "统计实验室",
+    "subtitle": "用一句话定制你自己的统计口径，AI 跑历史数据",
+    "periodLabel": "统计区间",
+    "periods": {
+      "30d": "30 日",
+      "90d": "90 日",
+      "1y": "1 年"
+    },
+    "promptLabel": "定制一个新统计",
+    "promptPlaceholder": "描述你想统计的，比如：合股后 5 天内点火的票，平均能涨多少？",
+    "generate": "生成统计"
+  },
+  "Strategy": {
+    "title": "AI 自建策略",
+    "subtitle": "说出你的想法，AI 搭成你自己的策略并回测",
+    "descriptionLabel": "策略描述",
+    "period": "回测区间",
+    "lastYear": "近 1 年",
+    "build": "生成并回测",
+    "rebuild": "重新生成",
+    "building": "生成中…",
+    "buildFailed": "生成失败，请稍后再试。",
+    "ruleKinds": {
+      "filter": "筛选",
+      "entry": "入场",
+      "stop": "止损",
+      "exit": "出场"
+    },
+    "stats": {
+      "trades": "交易次数",
+      "winRate": "胜率",
+      "avgReturn": "平均每笔",
+      "maxDrawdown": "最大回撤",
+      "payoffRatio": "盈亏比"
+    },
+    "equityLabel": "回测资金曲线示例",
+    "save": "保存到我的策略",
+    "openInReplay": "用模拟复盘逐笔查看",
+    "disclaimer": "回测基于延迟数据和假设成交价，未计滑点和借券成本，历史表现不代表未来。"
+  },
+  "Placeholder": {
+    "moversTitle": "异动榜",
+    "moversBody": "完整异动榜页面还在设计中。现在可以在首页查看盘前、盘中、盘后的前十名。",
+    "stockTitle": "{ticker}",
+    "stockBody": "个股页还在设计中。",
+    "backHome": "← 返回首页"
+  },
+  "NotFound": {
+    "title": "页面不存在",
+    "body": "你访问的页面不存在，或者已经移走了。",
+    "backHome": "← 返回首页"
+  }
+}

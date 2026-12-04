@@ -1,0 +1,82 @@
+import { isEarlyClose, isMarketHoliday } from "./calendar";
+
+export const ET_TIME_ZONE = "America/New_York";
+
+export const TRADING_SESSIONS = ["pre", "regular", "post"] as const;
+export type TradingSession = (typeof TRADING_SESSIONS)[number];
+export type MarketPhase = TradingSession | "closed";
+
+export function isMarketPhase(value: unknown): value is MarketPhase {
+  return value === "closed" || (TRADING_SESSIONS as readonly unknown[]).includes(value);
+}
+
+/** Wall-clock reading of an instant in New York. */
+export interface EtWallClock {
+  /** Trading date, YYYY-MM-DD. */
+  date: string;
+  /** 0 = Sunday … 6 = Saturday. */
+  weekday: number;
+  /** Minutes since midnight. */
+  minutes: number;
+}
+
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+const etParts = new Intl.DateTimeFormat("en-US", {
+  timeZone: ET_TIME_ZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  weekday: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+export function etWallClock(instant: Date): EtWallClock {
+  const parts = Object.fromEntries(etParts.formatToParts(instant).map((p) => [p.type, p.value]));
+  return {
+    date: `${parts.year}-${parts.month}-${parts.day}`,
+    weekday: WEEKDAYS.indexOf(parts.weekday),
+    minutes: Number(parts.hour) * 60 + Number(parts.minute),
+  };
+}
+
+const PRE_MARKET_OPEN = 4 * 60;
+const REGULAR_OPEN = 9 * 60 + 30;
+const REGULAR_CLOSE = 16 * 60;
+const EARLY_CLOSE = 13 * 60;
+/** Late trading runs four hours after the core close: to 20:00, or 17:00 on early-close days. */
+const LATE_TRADING = 4 * 60;
+
+/** Which session US equities are in at an instant: pre-market, regular, after-hours, or closed. */
+export function marketPhase(instant: Date): MarketPhase {
+  const { date, weekday, minutes } = etWallClock(instant);
+  if (weekday === 0 || weekday === 6 || isMarketHoliday(date)) return "closed";
+  const close = isEarlyClose(date) ? EARLY_CLOSE : REGULAR_CLOSE;
+  if (minutes < PRE_MARKET_OPEN) return "closed";
+  if (minutes < REGULAR_OPEN) return "pre";
+  if (minutes < close) return "regular";
+  if (minutes < close + LATE_TRADING) return "post";
+  return "closed";
+}
+
+const etClock = new Intl.DateTimeFormat("en-US", {
+  timeZone: ET_TIME_ZONE,
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+/** "HH:mm" in New York. */
+export function formatEtClock(instant: Date): string {
+  return etClock.format(instant);
+}
+
+let localClock: Intl.DateTimeFormat | undefined;
+
+/** "HH:mm" in the runtime's own time zone; call it in the browser to get the reader's local time. */
+export function formatLocalClock(instant: Date): string {
+  localClock ??= new Intl.DateTimeFormat("en-US", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  return localClock.format(instant);
+}

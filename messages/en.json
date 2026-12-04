@@ -1,0 +1,161 @@
+{
+  "Metadata": {
+    "title": "妖镜",
+    "titleTemplate": "%s · 妖镜",
+    "description": "US small-cap movers, up-or-down polls, minute-by-minute replays and stats tools. Market data is delayed at least 15 minutes, for information only and not investment advice."
+  },
+  "Header": {
+    "brand": "妖镜",
+    "home": "妖镜 home",
+    "searchLabel": "Search stocks",
+    "searchPlaceholder": "Search ticker or company",
+    "switchLanguage": "Switch language",
+    "login": "Log in"
+  },
+  "Nav": {
+    "label": "Main",
+    "home": "Home",
+    "movers": "Movers",
+    "votes": "Up or Down",
+    "replay": "Replay",
+    "onThisDay": "On This Day",
+    "statsLab": "Stats Lab",
+    "strategy": "AI Strategy"
+  },
+  "Footer": {
+    "disclaimer": "All data and information on 妖镜 is for reference only and is not investment advice. Market data is delayed at least 15 minutes. Small caps are highly volatile; judge the risks for yourself.",
+    "theme": "Theme",
+    "themes": {
+      "dark": "Dark",
+      "light": "Light",
+      "gold": "Black gold"
+    },
+    "upDown": "Up/down colors",
+    "upDownSchemes": {
+      "green-up": "Green up",
+      "red-up": "Red up"
+    }
+  },
+  "Movers": {
+    "title": "Movers",
+    "hours": "Pre-market 04:00–09:30 · Regular 09:30–16:00 · After-hours 16:00–20:00 (ET) · Sample data",
+    "sessions": {
+      "pre": "Pre-market",
+      "regular": "Regular",
+      "post": "After-hours"
+    },
+    "statusLive": "{session} open",
+    "statusClosed": "Market closed",
+    "clock": "ET {et} · Delayed 15 min",
+    "clockWithLocal": "ET {et} · Local {local} · Delayed 15 min",
+    "panelStatus": {
+      "live": "Live",
+      "done": "Closed · Final",
+      "upcoming": "Not started · Previous day"
+    },
+    "count": "{total} stocks · {ignited} ignited",
+    "asOf": "as of {time}",
+    "viewFull": "Full {session} board →",
+    "expand": "Expand →",
+    "columns": {
+      "rank": "#",
+      "symbol": "Symbol",
+      "price": "Price",
+      "change": "Change",
+      "relVolume": "Rel vol",
+      "turnover": "Turnover",
+      "ignition": "Ignition",
+      "stage": "Stage",
+      "trend": "Trend"
+    },
+    "stages": {
+      "gapOpen": "Gap up",
+      "continuing": "Continuing",
+      "platform": "Basing",
+      "weakening": "Fading",
+      "notIgnited": "No ignition"
+    },
+    "compactMeta": "{price} · Rel vol {relVolume}",
+    "trendLabel": "{symbol} trend"
+  },
+  "Votes": {
+    "title": "Up or Down",
+    "subtitle": "Will it close above or below the current price? · Revealed at 16:00",
+    "meta": "Price {price} · {count} votes",
+    "up": "Up",
+    "down": "Down",
+    "upShare": "Up {pct}",
+    "downShare": "Down {pct}",
+    "leaderboard": "This week's most accurate",
+    "calls": "{count} calls"
+  },
+  "Replay": {
+    "title": "Replay",
+    "subtitle": "Replay past movers minute by minute",
+    "tradeDate": "Trading day",
+    "stock": "Stock",
+    "topOfDay": "Top of the day: {symbol}",
+    "speed": "Playback speed",
+    "start": "Start replay",
+    "recent": "My recent replays"
+  },
+  "OnThisDay": {
+    "title": "On This Day",
+    "date": "{monthName} {day}",
+    "peak": "Peak {pct}",
+    "after30d": "30 days later"
+  },
+  "StatsLab": {
+    "title": "Stats Lab",
+    "subtitle": "Define your own statistic in one sentence; AI runs it over historical data",
+    "periodLabel": "Period",
+    "periods": {
+      "30d": "30D",
+      "90d": "90D",
+      "1y": "1Y"
+    },
+    "promptLabel": "Define a new statistic",
+    "promptPlaceholder": "Describe what to measure, e.g. how much do stocks that ignite within 5 days of a reverse split gain on average?",
+    "generate": "Generate"
+  },
+  "Strategy": {
+    "title": "AI Strategy Builder",
+    "subtitle": "Describe your idea; AI turns it into your own strategy and backtests it",
+    "descriptionLabel": "Strategy",
+    "period": "Backtest period",
+    "lastYear": "Last 1 year",
+    "build": "Build & backtest",
+    "rebuild": "Rebuild",
+    "building": "Building…",
+    "buildFailed": "Couldn't build the strategy. Please try again.",
+    "ruleKinds": {
+      "filter": "Filter",
+      "entry": "Entry",
+      "stop": "Stop",
+      "exit": "Exit"
+    },
+    "stats": {
+      "trades": "Trades",
+      "winRate": "Win rate",
+      "avgReturn": "Avg per trade",
+      "maxDrawdown": "Max drawdown",
+      "payoffRatio": "Payoff ratio"
+    },
+    "equityLabel": "Sample backtest equity curve",
+    "save": "Save to my strategies",
+    "openInReplay": "Step through in Replay",
+    "disclaimer": "Backtests use delayed data and assumed fills and ignore slippage and borrow costs. Past performance does not predict future results."
+  },
+  "Placeholder": {
+    "moversTitle": "Movers",
+    "moversBody": "The full movers page is still being designed. For now the home page shows the top ten for pre-market, regular and after-hours.",
+    "stockTitle": "{ticker}",
+    "stockBody": "The stock page is still being designed.",
+    "backHome": "← Back to home"
+  },
+  "NotFound": {
+    "title": "Page not found",
+    "body": "The page you're looking for doesn't exist or has moved.",
+    "backHome": "← Back to home"
+  }
+}
