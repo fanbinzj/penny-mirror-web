@@ -1,6 +1,6 @@
 # penny-mirror-web
 
-The 妖镜 (Penny Mirror) website: US small-cap movers, stock pages, up-or-down polls, replays and stats tools for Chinese-speaking retail investors. The data comes from the Kotlin / Spring Boot backend in [`penny_mirror`](https://github.com/fanbinzj/penny_mirror); until its API exists, the site runs on sample data.
+The 妖镜 (Penny Mirror) website: US small-cap movers, stock pages, up-or-down polls, replays and stats tools for Chinese-speaking retail investors. The data comes from the website API in [`penny_mirror_backend`](https://github.com/fanbinzj/penny_mirror_backend), specified in its [`docs/api.md`](https://github.com/fanbinzj/penny_mirror_backend/blob/develop/docs/api.md); until that API is running, the site runs on sample data.
 
 Stack: Next.js 16 (App Router, Cache Components) · React 19 · TypeScript · Tailwind CSS 4 · shadcn/ui (Base UI) · TanStack Table / Query · TradingView Lightweight Charts · next-intl · Vitest + Testing Library · Playwright.
 
