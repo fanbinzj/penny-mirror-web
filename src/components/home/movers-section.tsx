@@ -9,9 +9,10 @@ import { useClientMinute, useDevPhaseOverride } from "@/hooks/use-market-clock";
 import { Link } from "@/i18n/navigation";
 import { fetchMoversSnapshot } from "@/lib/api/client";
 import type { MoverBoard, MoverRow, MoversSnapshot } from "@/lib/api/types";
-import { formatSignedPercent } from "@/lib/format";
+import { formatMonthDay, formatOptional, formatSignedPercent } from "@/lib/format";
+import { boardsPhase, formatAsOf } from "@/lib/market/boards-clock";
 import { layoutPanels, type PanelLayout } from "@/lib/market/movers-layout";
-import { formatEtClock, formatLocalClock, marketPhase } from "@/lib/market/session";
+import { formatEtClock, formatEtTime, formatLocalClock, marketPhase } from "@/lib/market/session";
 import { cn } from "@/lib/utils";
 import { MoversTable } from "./movers-table";
 
@@ -33,13 +34,16 @@ const ORDER_CLASS: Record<PanelLayout["order"], string> = {
 /**
  * 异动榜: the pre-market, regular and after-hours boards side by side, with the running session
  * emphasised. Follows the US Eastern clock live and polls fresh boards while the market is open.
+ * Boards from an earlier day (all the API has until it serves live boards) show as that day's final boards.
  */
 export function MoversSection({ snapshot, renderedAt }: { snapshot: MoversSnapshot; renderedAt: number }) {
   const t = useTranslations("Movers");
   const locale = useLocale();
   const clientNow = useClientMinute();
   const now = clientNow ?? new Date(renderedAt);
-  const phase = useDevPhaseOverride() ?? marketPhase(now);
+  const override = useDevPhaseOverride();
+  // Fresh boards are fetched while the market is open, even while they show an earlier day: the next one may arrive.
+  const marketOpen = (override ?? marketPhase(now)) !== "closed";
 
   const { data } = useQuery({
     queryKey: ["movers", locale],
@@ -50,13 +54,19 @@ export function MoversSection({ snapshot, renderedAt }: { snapshot: MoversSnapsh
     // Poll only in the browser. While prerendering, a disabled query also skips the staleness check
     // (which reads the current time), so the server render uses the snapshot as is.
     enabled: clientNow !== null,
-    refetchInterval: phase === "closed" ? false : REFRESH_MS,
+    refetchInterval: marketOpen ? REFRESH_MS : false,
   });
 
+  const { phase, stale } = boardsPhase(data, now, override);
   const et = formatEtClock(now);
   // The reader's own time is only known in the browser; skip it when it equals New York's.
   const local = clientNow ? formatLocalClock(clientNow) : null;
-  const asOf = formatEtClock(new Date(data.asOf));
+  const asOf = formatAsOf(data.asOf, now);
+  const status = stale
+    ? t("statusFinal", { date: formatMonthDay(data.tradeDate) })
+    : phase === "closed"
+      ? t("statusClosed")
+      : t("statusLive", { session: t(`sessions.${phase}`) });
 
   return (
     <section id="movers" aria-labelledby="movers-heading">
@@ -65,17 +75,15 @@ export function MoversSection({ snapshot, renderedAt }: { snapshot: MoversSnapsh
           <h1 id="movers-heading" className="text-[28px] font-black">
             {t("title")}
           </h1>
-          <span className="text-[13px] text-muted-foreground">{t("hours")}</span>
+          <span className="text-[13px] text-muted-foreground">{t("hours", { source: data.source })}</span>
         </div>
         <p className="ml-auto flex items-center gap-2 text-[13px] text-muted-foreground">
           <span
             aria-hidden="true"
             className={cn("size-2 rounded-full", phase === "closed" ? "bg-muted-foreground" : "bg-up")}
           />
-          <span className="font-semibold text-foreground">
-            {phase === "closed" ? t("statusClosed") : t("statusLive", { session: t(`sessions.${phase}`) })}
-          </span>
-          <span>{local && local !== et ? t("clockWithLocal", { et, local }) : t("clock", { et })}</span>
+          <span className="font-semibold text-foreground">{status}</span>
+          <span>{local && local !== et ? t("clockWithLocal", { et, local, source: data.source }) : t("clock", { et, source: data.source })}</span>
         </p>
       </div>
       <div className="flex flex-wrap items-stretch gap-4">
@@ -111,7 +119,10 @@ function MoversPanel({ layout, board, asOf }: { layout: PanelLayout; board: Move
           {layout.focus ? `${count} · ${t("asOf", { time: asOf })}` : count}
         </span>
       </div>
-      {layout.focus ? (
+      {board.rows.length === 0 ? (
+        // A day can lack a session's movers (some of the API's first days do).
+        <p className="px-4 py-6 text-[13px] text-muted-foreground">{t("emptyBoard")}</p>
+      ) : layout.focus ? (
         <>
           <TopMovers rows={board.rows.slice(0, TOP_CARDS)} />
           <MoversTable rows={board.rows.slice(TOP_CARDS)} />
@@ -144,15 +155,15 @@ function TopMovers({ rows }: { rows: MoverRow[] }) {
               <span className="text-[22px] font-black text-warn">{row.rank}</span>
               <span className="text-xl font-bold">{row.symbol}</span>
               <span className={cn("text-xl font-bold", directionText(row.changePct))}>
-                {formatSignedPercent(row.changePct)}
+                {formatOptional(row.changePct, formatSignedPercent)}
               </span>
             </span>
             <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
               <IgnitionBadge ignition={row.ignition} />
-              <span>{t("highFound", { high: formatSignedPercent(row.highPct), found: row.foundAt })}</span>
+              <span>{t("highFound", { high: formatOptional(row.highPct, formatSignedPercent), found: formatEtTime(row.foundAt, true) })}</span>
               <MarkBadge mark={row.mark} />
             </span>
-            <span className="line-clamp-2 text-[13px] leading-[1.5]">{row.news}</span>
+            {row.news ? <span className="line-clamp-2 text-[13px] leading-[1.5]">{row.news}</span> : null}
           </Link>
         </li>
       ))}
@@ -185,11 +196,13 @@ function CompactBoard({ rows }: { rows: MoverRow[] }) {
                   <IgnitionBadge ignition={row.ignition} />
                   <MarkBadge mark={row.mark} />
                 </span>
-                <span title={row.news} className="truncate text-xs text-muted-foreground">
-                  {row.news}
-                </span>
+                {row.news ? (
+                  <span title={row.news} className="truncate text-xs text-muted-foreground">
+                    {row.news}
+                  </span>
+                ) : null}
               </span>
-              <span className={cn("font-bold", directionText(row.changePct))}>{formatSignedPercent(row.changePct)}</span>
+              <span className={cn("font-bold", directionText(row.changePct))}>{formatOptional(row.changePct, formatSignedPercent)}</span>
             </Link>
           </li>
         ))}

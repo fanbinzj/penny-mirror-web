@@ -7,7 +7,8 @@ import { IgnitionBadge, MarkBadge, NewsScore, StageBadge } from "@/components/ma
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Link } from "@/i18n/navigation";
 import type { MoverRow } from "@/lib/api/types";
-import { formatPrice, formatSignedPercent } from "@/lib/format";
+import { formatOptional, formatPrice, formatSignedPercent, NO_VALUE } from "@/lib/format";
+import { formatEtTime } from "@/lib/market/session";
 import { cn } from "@/lib/utils";
 
 /** Classes shared by a column's header and body cells (alignment, width, edge padding). */
@@ -28,11 +29,13 @@ function SymbolNewsCell({ row }: { row: MoverRow }) {
     <Link href={`/stock/${row.symbol}`} className="flex min-w-0 flex-col gap-[3px] text-foreground">
       <span className="flex items-baseline gap-2">
         <span className="text-[15px] font-bold">{row.symbol}</span>
-        <span className="text-xs text-muted-foreground">{formatPrice(row.price)}</span>
+        <span className="text-xs text-muted-foreground">{formatOptional(row.price, formatPrice)}</span>
       </span>
-      <span title={row.news} className="truncate text-xs text-muted-foreground">
-        {row.news}
-      </span>
+      {row.news ? (
+        <span title={row.news} className="truncate text-xs text-muted-foreground">
+          {row.news}
+        </span>
+      ) : null}
     </Link>
   );
 }
@@ -56,7 +59,7 @@ const columns = column.columns([
   }),
   column.accessor("highPct", {
     header: () => <ColumnTitle name="high" />,
-    cell: ({ row }) => formatSignedPercent(row.original.highPct),
+    cell: ({ row }) => formatOptional(row.original.highPct, formatSignedPercent),
     meta: { className: "text-right text-muted-foreground" },
   }),
   column.accessor("ignition", {
@@ -71,18 +74,21 @@ const columns = column.columns([
   }),
   column.accessor("foundAt", {
     header: () => <ColumnTitle name="found" />,
-    cell: ({ row }) => row.original.foundAt,
+    cell: ({ row }) => formatEtTime(row.original.foundAt, true),
     meta: { className: "text-muted-foreground" },
   }),
   column.display({
     id: "stageMark",
     header: () => <ColumnTitle name="stageMark" />,
-    cell: ({ row }) => (
-      <span className="inline-flex items-center gap-1">
-        <StageBadge stage={row.original.stage} />
-        <MarkBadge mark={row.original.mark} />
-      </span>
-    ),
+    cell: ({ row }) =>
+      row.original.stage || row.original.mark ? (
+        <span className="inline-flex items-center gap-1">
+          <StageBadge stage={row.original.stage} />
+          <MarkBadge mark={row.original.mark} />
+        </span>
+      ) : (
+        <span className="text-muted-foreground">{NO_VALUE}</span>
+      ),
     meta: { className: "pr-4" },
   }),
 ]);

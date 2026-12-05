@@ -1,3 +1,5 @@
+import { etWallClock } from "@/lib/market/session";
+
 /** Linear map from a data domain onto a pixel range. A zero-width domain maps to the range start. */
 export function scaleLinear(domain: readonly [number, number], range: readonly [number, number]) {
   const [d0, d1] = domain;
@@ -49,4 +51,25 @@ export function equityCurveGeometry(
     points: values.map((v, i) => `${coordinate(x(i))},${coordinate(y(v))}`).join(" "),
     baselineY: Number(coordinate(y(0))),
   };
+}
+
+/**
+ * A chart time as Lightweight Charts stores it: the New York wall-clock reading written as if it were
+ * UTC, in seconds, so the axis prints New York time with UTC getters wherever the reader is.
+ * Intraday points are instants; daily points are trading days, at midnight.
+ */
+export function chartSeconds(point: { time: string } | { date: string }): number {
+  if ("date" in point) return Date.UTC(+point.date.slice(0, 4), +point.date.slice(5, 7) - 1, +point.date.slice(8, 10)) / 1000;
+  const { date, minutes } = etWallClock(new Date(point.time));
+  return Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10), 0, minutes) / 1000;
+}
+
+/** The bar an instant falls in: the last of `times` (ascending) at or before it, else the first. */
+export function barAt(times: readonly number[], at: number): number | null {
+  let bar: number | null = times[0] ?? null;
+  for (const time of times) {
+    if (time > at) break;
+    bar = time;
+  }
+  return bar;
 }

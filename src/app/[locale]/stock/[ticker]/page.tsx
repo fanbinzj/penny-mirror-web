@@ -3,6 +3,7 @@ import { getLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { StockSkeleton, StockView } from "@/components/stock/stock-view";
+import { redirect } from "@/i18n/navigation";
 import { getFeaturedTickers, getStockDetail } from "@/lib/api/stock";
 import { normalizeTicker } from "@/lib/tickers";
 
@@ -36,7 +37,10 @@ export default function StockPage({ params }: Props) {
 async function StockContent({ params }: Pick<Props, "params">) {
   const symbol = await tickerOf(params);
   if (!symbol) notFound();
-  const detail = await getStockDetail(await getLocale(), symbol);
+  const locale = await getLocale();
+  const detail = await getStockDetail(locale, symbol);
   if (!detail) notFound();
+  // Found under a former symbol: the page lives at the current one.
+  if (detail.profile.symbol !== symbol) redirect({ href: `/stock/${detail.profile.symbol}`, locale });
   return <StockView detail={detail} />;
 }

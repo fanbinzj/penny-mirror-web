@@ -1,23 +1,46 @@
 import { cacheLife } from "next/cache";
 import type { Locale } from "@/i18n/routing";
-import { featuredTickers, mockStockChart, mockStockComments, mockStockDetail } from "./mock/stock";
+import { latestTradeDate } from "@/lib/market/session";
+import { apiOrigin, getV1 } from "./backend";
+import { topTickers } from "./boards";
+import { moversDayFromApi, stockDetailFromApi } from "./from-api";
+import { featuredTickers, mockStockChart, mockStockComments, mockStockDetail, mockStockSocial } from "./mock/stock";
 import type { CommentSort, StockChart, StockCommentsPage, StockDetail, StockRange } from "./types";
+import type { MoversResponse, StockChartResponse, StockResponse } from "./v1";
 
-/** Everything the stock page shows, refreshed about once a minute; null when the symbol is not a stock. */
+const stockPath = (symbol: string) => `/stocks/${encodeURIComponent(symbol)}`;
+
+/**
+ * Everything the stock page shows, refreshed about once a minute; null when there is no such stock.
+ * When the API found the stock under a former symbol, `profile.symbol` is the current one (and there is no chart).
+ */
 export async function getStockDetail(locale: Locale, symbol: string): Promise<StockDetail | null> {
   "use cache";
   cacheLife("minutes");
-  return mockStockDetail(symbol, locale, new Date());
+  const now = new Date();
+  const origin = apiOrigin();
+  if (!origin) return mockStockDetail(symbol, locale, now);
+  const stock = await getV1<StockResponse>(origin, stockPath(symbol));
+  if (!stock) return null;
+  const chart = stock.symbol === symbol ? await getV1<StockChartResponse>(origin, `${stockPath(symbol)}/chart`, { range: "1d" }) : null;
+  return stockDetailFromApi(stock, chart, {
+    generatedAt: now.getTime(),
+    fallbackTradeDate: latestTradeDate(now),
+    // The API has no polls or discussion yet: they stay sample data.
+    social: mockStockSocial(stock.symbol, locale, now),
+  });
 }
 
-/** The price chart for a time range. */
-export async function getStockChart(locale: Locale, symbol: string, range: StockRange): Promise<StockChart> {
+/** The price chart for a time range; null when there is no such stock. */
+export async function getStockChart(locale: Locale, symbol: string, range: StockRange): Promise<StockChart | null> {
   "use cache";
   cacheLife("minutes");
-  return mockStockChart(symbol, range, locale, new Date());
+  const origin = apiOrigin();
+  if (!origin) return mockStockChart(symbol, range, locale, new Date());
+  return getV1<StockChartResponse>(origin, `${stockPath(symbol)}/chart`, { range });
 }
 
-/** A page of the stock's discussion. */
+/** A page of the stock's discussion. Sample data until there is sign-in and an API to store comments. */
 export async function getStockComments(
   locale: Locale,
   symbol: string,
@@ -29,9 +52,15 @@ export async function getStockComments(
   return mockStockComments(symbol, locale, sort, cursor, new Date());
 }
 
-/** Stocks whose pages are worth building ahead of time: today's top movers. */
+/** Stocks whose pages are worth building ahead of time: the top of the latest boards. Never empty. */
 export async function getFeaturedTickers(): Promise<string[]> {
   "use cache";
   cacheLife("hours");
-  return featuredTickers(new Date());
+  const origin = apiOrigin();
+  if (!origin) return featuredTickers(new Date());
+  const body = await getV1<MoversResponse>(origin, "/movers");
+  const tickers = body ? topTickers(moversDayFromApi(body, Date.now())) : [];
+  // With Cache Components a dynamic route must build at least one page.
+  if (tickers.length === 0) throw new Error("The website API has no movers to build stock pages for");
+  return tickers;
 }

@@ -23,7 +23,9 @@ import { usePreference } from "@/hooks/use-preference";
 import { LANGUAGE_TAGS } from "@/i18n/routing";
 import { fetchStockChart } from "@/lib/api/client";
 import { STOCK_RANGES, type StockChart, type StockRange } from "@/lib/api/types";
+import { barAt, chartSeconds } from "@/lib/charts";
 import { formatPrice } from "@/lib/format";
+import { formatEtTime } from "@/lib/market/session";
 import { cn } from "@/lib/utils";
 
 const CHART_HEIGHT = 340;
@@ -148,10 +150,11 @@ export function PriceChart({ symbol, initial, generatedAt }: { symbol: string; i
       },
     });
     h.area.applyOptions({ lineColor: line, topColor: withAlpha(line, 0.32), bottomColor: withAlpha(line, 0.02) });
-    h.area.setData(points.map((p) => ({ time: p.time as UTCTimestamp, value: p.price })));
+    const times = points.map(chartSeconds);
+    h.area.setData(points.map((p, i) => ({ time: times[i] as UTCTimestamp, value: p.price })));
     h.volume.setData(
       points.map((p, i) => ({
-        time: p.time as UTCTimestamp,
+        time: times[i] as UTCTimestamp,
         value: p.volume,
         color: withAlpha(p.price >= (points[i - 1]?.price ?? reference) ? colors.up : colors.down, 0.55),
       })),
@@ -168,26 +171,31 @@ export function PriceChart({ symbol, initial, generatedAt }: { symbol: string; i
           title: "",
         })
       : null;
+    // Points come every few minutes and an ignition at any second: the marker sits on the bar it falls in.
+    const ignitionBar = chart.ignition ? barAt(times, chartSeconds({ time: chart.ignition.at })) : null;
     h.markers.setMarkers(
-      chart.ignition
-        ? [{ time: chart.ignition.time as UTCTimestamp, position: "inBar", shape: "circle", color: colors.warn, text: t("ignitionMarker", { time: chart.ignition.clock }), size: 1.2 }]
+      chart.ignition && ignitionBar !== null
+        ? [{ time: ignitionBar as UTCTimestamp, position: "inBar", shape: "circle", color: colors.warn, text: t("ignitionMarker", { time: formatEtTime(chart.ignition.at) }), size: 1.2 }]
         : [],
     );
     h.chart.timeScale().fitContent();
   }, [chart, theme, upDown, locale, t]);
 
   const prices = chart?.points.map((p) => p.price) ?? [];
-  const summary =
-    chart && prices.length
-      ? t("summary", {
+  // Minute bars exist only for days the board watched the stock, so a range can be empty.
+  const empty = chart !== undefined && prices.length === 0;
+  const summary = !chart
+    ? t("loading")
+    : empty
+      ? t("empty")
+      : t("summary", {
           symbol,
           range: t(`ranges.${range}`),
           from: formatPrice(prices[0]),
           to: formatPrice(prices[prices.length - 1]),
           high: formatPrice(Math.max(...prices)),
           low: formatPrice(Math.min(...prices)),
-        })
-      : t("loading");
+        });
 
   return (
     <div>
@@ -231,7 +239,7 @@ export function PriceChart({ symbol, initial, generatedAt }: { symbol: string; i
         className="relative w-full border-b border-border"
         style={{ height: CHART_HEIGHT }}
       />
-      {isError ? <p className="pt-2 text-[13px] text-down">{t("loadFailed")}</p> : null}
+      {isError ? <p className="pt-2 text-[13px] text-down">{t("loadFailed")}</p> : empty ? <p className="pt-2 text-[13px] text-muted-foreground">{t("empty")}</p> : null}
     </div>
   );
 }

@@ -2,7 +2,7 @@
  * The movers page's view: session tab, trading day, filters, sort and page. It lives in the URL
  * (only what differs from the defaults), so a filtered board can be bookmarked or shared.
  */
-import type { MoverDetail, MoverStage } from "@/lib/api/types";
+import type { MoverRow, MoverStage } from "@/lib/api/types";
 import { TRADING_SESSIONS, type TradingSession } from "@/lib/market/session";
 
 export const PRICE_FILTERS = ["under1", "1to5", "5to20"] as const;
@@ -92,15 +92,15 @@ const M = 1_000_000;
 const PRICE_RANGES: Record<PriceFilter, [number, number]> = { under1: [0, 1], "1to5": [1, 5], "5to20": [5, 20] };
 const FLOAT_LIMITS: Record<FloatFilter, number> = { under5m: 5 * M, under10m: 10 * M, under20m: 20 * M };
 
-/** The rows that pass the price, float, relative-volume and stage filters. */
-export function filterMovers(rows: readonly MoverDetail[], query: Pick<MoversQuery, "price" | "float" | "rvol" | "stage">): MoverDetail[] {
+/** The rows that pass the price, float, relative-volume and stage filters. A row without the number a filter needs does not pass it. */
+export function filterMovers(rows: readonly MoverRow[], query: Pick<MoversQuery, "price" | "float" | "rvol" | "stage">): MoverRow[] {
   return rows.filter((row) => {
     if (query.price) {
       const [low, high] = PRICE_RANGES[query.price];
-      if (row.price < low || row.price >= high) return false;
+      if (row.price === null || row.price < low || row.price >= high) return false;
     }
-    if (query.float && row.float >= FLOAT_LIMITS[query.float]) return false;
-    if (query.rvol && row.relativeVolume < Number(query.rvol)) return false;
+    if (query.float && (row.float === null || row.float >= FLOAT_LIMITS[query.float])) return false;
+    if (query.rvol && (row.relativeVolume === null || row.relativeVolume < Number(query.rvol))) return false;
     if (query.stage && row.stage !== query.stage) return false;
     return true;
   });

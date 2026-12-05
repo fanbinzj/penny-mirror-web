@@ -38,7 +38,7 @@
   },
   "Movers": {
     "title": "异动榜",
-    "hours": "盘前 04:00–09:30 · 盘中 09:30–16:00 · 盘后 16:00–20:00（美东）· 示例数据",
+    "hours": "盘前 04:00–09:30 · 盘中 09:30–16:00 · 盘后 16:00–20:00（美东）{source, select, sample {· 示例数据} other {}}",
     "sessions": {
       "pre": "盘前",
       "regular": "盘中",
@@ -46,8 +46,10 @@
     },
     "statusLive": "{session}进行中",
     "statusClosed": "休市",
-    "clock": "美东 {et} · 延迟 15 分钟",
-    "clockWithLocal": "美东 {et} · 本地 {local} · 延迟 15 分钟",
+    "statusFinal": "{date} 最终榜",
+    "emptyBoard": "这个时段没有上榜的股票。",
+    "clock": "美东 {et}{source, select, sample { · 延迟 15 分钟} other {}}",
+    "clockWithLocal": "美东 {et} · 本地 {local}{source, select, sample { · 延迟 15 分钟} other {}}",
     "panelStatus": {
       "live": "进行中",
       "done": "已结束 · 最终榜",
@@ -81,6 +83,7 @@
       "breakout": "突破",
       "gap": "跳空"
     },
+    "ignited": "点火",
     "noIgnition": "未点火",
     "marks": {
       "brokeDown": "跌破",
@@ -163,9 +166,9 @@
     "backHome": "← 返回首页"
   },
   "MoversPage": {
-    "statusLine": "美东 {et} · {status} · 数据延迟 15 分钟 · 示例数据",
-    "statusLineWithLocal": "美东 {et} · 本地 {local} · {status} · 数据延迟 15 分钟 · 示例数据",
-    "pastDay": "{date} 的最终榜 · 示例数据",
+    "statusLine": "美东 {et} · {status}{source, select, sample { · 数据延迟 15 分钟 · 示例数据} other {}}",
+    "statusLineWithLocal": "美东 {et} · 本地 {local} · {status}{source, select, sample { · 数据延迟 15 分钟 · 示例数据} other {}}",
+    "pastDay": "{date} 的最终榜{source, select, sample { · 示例数据} other {}}",
     "tradeDate": "交易日",
     "exportCsv": "导出 CSV",
     "sessionsLabel": "交易时段",
@@ -257,7 +260,8 @@
     "breadcrumb": "位置",
     "tags": {
       "ignition": "点火 {time} · {stage}",
-      "reverseSplit": "合股 1:{ratio} · {date} 生效",
+      "ignitionAt": "点火 {time}",
+      "reverseSplit": "合股 {after}:{before} · {date} 生效",
       "formerSymbol": "曾用代码 {symbol}",
       "lowFloat": "超低流通盘",
       "atm": "ATM 发行中"
@@ -271,7 +275,8 @@
       "pre": "盘前",
       "post": "盘后"
     },
-    "clock": "美东 {time} · 延迟 15 分钟 · 示例数据",
+    "clock": "{source, select, sample {美东 {time} · 延迟 15 分钟 · 示例数据} other {截至美东 {time}}}",
+    "noQuote": "暂无行情",
     "watch": "加自选",
     "watching": "已自选",
     "share": "分享",
@@ -292,6 +297,7 @@
       "ignitionMarker": "点火 {time}",
       "summary": "{symbol} {range}走势：从 {from} 到 {to}，最高 {high}，最低 {low}",
       "loading": "加载中…",
+      "empty": "这段时间没有价格数据。",
       "loadFailed": "走势加载失败，请稍后再试。"
     },
     "quote": {
@@ -321,11 +327,14 @@
     "splits": {
       "date": "生效日",
       "event": "事件",
-      "closeBefore": "合股前收盘",
-      "openAfter": "合股后开盘",
+      "closeBefore": "生效前收盘",
+      "openAfter": "生效日开盘",
       "after30d": "之后 30 日",
-      "reverseSplit": "合股 1 : {ratio}",
+      "reverseSplit": "合股 {after} : {before}",
+      "split": "拆股 {after} : {before}",
+      "symbolChange": "改代码 {from} → {to}",
       "rename": "改名 {from} → {to}",
+      "upcoming": "待生效",
       "empty": "没有合股或改名记录。"
     },
     "earnings": {
@@ -398,7 +407,8 @@
       "week52Low": "52 周低 {price}",
       "week52High": "52 周高 {price}",
       "week52Position": "现价位于 52 周区间的 {pct}",
-      "adjusted": "已按合股比例复权"
+      "adjusted": "已按合股比例复权",
+      "since": "数据自 {date} 起"
     },
     "dilution": {
       "title": "稀释雷达",
@@ -423,5 +433,11 @@
       "empty": "今天同板块没有异动。"
     },
     "skeleton": "正在加载个股数据…"
+  },
+  "Error": {
+    "title": "出错了",
+    "body": "数据暂时取不到，请稍后再试。",
+    "retry": "重试",
+    "backHome": "← 返回首页"
   }
 }

@@ -6,6 +6,7 @@ import { NewsList } from "./news-list";
 import { PriceChart } from "./price-chart";
 import { QuoteGrid } from "./quote-grid";
 import { SectionNav } from "./section-nav";
+import { STOCK_SECTIONS } from "./sections";
 import { DilutionRadar, KeyStats, PeerMovers } from "./stock-aside";
 import { StockHeader } from "./stock-header";
 import { StockVote } from "./stock-vote";
@@ -13,10 +14,15 @@ import { StockVote } from "./stock-vote";
 /** Sections sit this far below the top when jumped to, so their heading clears the window edge. */
 const SECTION = "scroll-mt-6";
 
-/** 个股页: price and chart, news and filings, splits, earnings and discussion, with votes and risk data alongside. */
+/**
+ * 个股页: price and chart, news and filings, splits, earnings and discussion, with votes and risk data
+ * alongside. Sections the data does not have are left out: the API has no news, earnings, dilution or
+ * peers yet, and a stock that never made the boards has no quote.
+ */
 export function StockView({ detail }: { detail: StockDetail }) {
   const t = useTranslations("Stock");
-  const { profile, quote } = detail;
+  const { profile, quote, news, earnings, dilution, peers } = detail;
+  const sections = STOCK_SECTIONS.filter((id) => (id === "news" ? news : id === "earnings" ? earnings : true));
 
   return (
     <main className="mx-auto w-full max-w-[1448px] flex-1 px-6 pt-5 pb-6">
@@ -25,29 +31,33 @@ export function StockView({ detail }: { detail: StockDetail }) {
         <div className="flex min-w-0 flex-[999_1_680px] flex-col gap-10">
           <section aria-label={t("chart.label")}>
             <PriceChart symbol={profile.symbol} initial={detail.chart} generatedAt={detail.generatedAt} />
-            <QuoteGrid quote={quote} />
+            {quote ? <QuoteGrid quote={quote} float={profile.float} /> : null}
           </section>
 
           <div className="flex flex-col">
-            <SectionNav commentCount={detail.comments.total} />
-            <section id="news" aria-labelledby="news-heading" className={SECTION}>
-              <h2 id="news-heading" className="sr-only">
-                {t("sections.news")}
-              </h2>
-              <NewsList news={detail.news} tradeDate={detail.tradeDate} />
-            </section>
+            <SectionNav sections={sections} commentCount={detail.comments.total} />
+            {news ? (
+              <section id="news" aria-labelledby="news-heading" className={SECTION}>
+                <h2 id="news-heading" className="sr-only">
+                  {t("sections.news")}
+                </h2>
+                <NewsList news={news} tradeDate={detail.tradeDate} />
+              </section>
+            ) : null}
           </div>
 
           <section id="splits" aria-labelledby="splits-heading" className={SECTION}>
             <h2 id="splits-heading" className="mb-3 text-xl font-bold">
               {t("sections.splits")}
             </h2>
-            <CorporateActionsTable actions={detail.corporateActions} />
+            <CorporateActionsTable actions={detail.corporateActions} tradeDate={detail.tradeDate} />
           </section>
 
-          <section id="earnings" aria-labelledby="earnings-heading" className={SECTION}>
-            <EarningsTable earnings={detail.earnings} headingId="earnings-heading" />
-          </section>
+          {earnings ? (
+            <section id="earnings" aria-labelledby="earnings-heading" className={SECTION}>
+              <EarningsTable earnings={earnings} headingId="earnings-heading" />
+            </section>
+          ) : null}
 
           <section id="discussion" aria-labelledby="discussion-heading" className={SECTION}>
             <Discussion
@@ -60,10 +70,10 @@ export function StockView({ detail }: { detail: StockDetail }) {
         </div>
 
         <aside className="flex min-w-0 flex-[1_1_320px] flex-col gap-8">
-          <StockVote symbol={profile.symbol} price={quote.price} poll={detail.poll} />
-          <KeyStats profile={profile} price={quote.price} />
-          <DilutionRadar dilution={detail.dilution} />
-          <PeerMovers peers={detail.peers} />
+          {quote ? <StockVote symbol={profile.symbol} price={quote.price} poll={detail.poll} /> : null}
+          <KeyStats profile={profile} price={quote?.price ?? null} tradeDate={detail.tradeDate} />
+          {dilution ? <DilutionRadar dilution={dilution} /> : null}
+          {peers ? <PeerMovers peers={peers} /> : null}
         </aside>
       </div>
     </main>

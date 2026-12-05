@@ -9,6 +9,7 @@ import { addDays, previousTradingDay, tradingDaysUntil } from "@/lib/market/cale
 import {
   etInstant,
   etWallClock,
+  formatEtIso,
   latestTradeDate,
   marketPhase,
   sessionHours,
@@ -17,13 +18,13 @@ import {
 import type {
   CommentSort,
   CorporateAction,
+  DailyPoint,
   DilutionRisk,
   EarningsQuarter,
   FilingForm,
-  MoverDetail,
+  IntradayPoint,
   Stance,
   StockChart,
-  StockChartPoint,
   StockComment,
   StockCommentsPage,
   StockDetail,
@@ -31,18 +32,19 @@ import type {
   StockEarnings,
   StockNewsItem,
   StockPeer,
+  StockPoll,
   StockRange,
 } from "../types";
 import { normalizeTicker } from "@/lib/tickers";
+import { topTickers } from "../boards";
 import { companyFor, sectorGroup, sectorName, type Company } from "./companies";
-import { DATA_DELAY_MS, findOnLatestBoards, minutesOf, mockMoversDay } from "./movers";
+import { DATA_DELAY_MS, findOnLatestBoards, minutesOf, mockMoversDay, type SampleRow } from "./movers";
 import { round, roundPrice, seededRandom, type Random } from "./random";
 
 type Text = Record<Locale, string>;
 
 export const COMMENTS_PAGE_SIZE = 4;
 
-const MINUTE = 60;
 const BAR_MINUTES = 5;
 
 // ── The day's prices ────────────────────────────────────────────────────────
@@ -53,10 +55,16 @@ interface DayPlan {
   pre: { price: number; high: number; changePct: number; volume: number };
   regular: { price: number; high: number; low: number; changePct: number; volume: number; turnover: number; relativeVolume: number };
   post: { price: number; high: number; changePct: number; volume: number } | null;
-  ignition: { session: TradingSession; minute: number; row: MoverDetail } | null;
+  ignition: { session: TradingSession; minute: number; row: SampleRow } | null;
 }
 
-function planDay(symbol: string, company: Company, rows: Partial<Record<TradingSession, MoverDetail>>): DayPlan {
+/** Minutes after midnight in New York of an ISO 8601 instant. */
+const etMinutes = (iso: string) => etWallClock(new Date(iso)).minutes;
+
+/** A New York wall-clock time (minutes after midnight) on a date, as the API writes instants. */
+const etAtMinute = (isoDate: string, minute: number) => formatEtIso(etInstant(isoDate, minute));
+
+function planDay(symbol: string, company: Company, rows: Partial<Record<TradingSession, SampleRow>>): DayPlan {
   const random = seededRandom(`day:${symbol}`);
   const { pre: preRow, regular: regularRow, post: postRow } = rows;
 
@@ -100,7 +108,7 @@ function planDay(symbol: string, company: Company, rows: Partial<Record<TradingS
   const ignitionRow = regularRow?.ignition ? regularRow : preRow?.ignition ? preRow : postRow?.ignition ? postRow : null;
   let ignition: DayPlan["ignition"] = null;
   if (ignitionRow?.ignition) {
-    const minute = minutesOf(ignitionRow.ignition.time);
+    const minute = etMinutes(ignitionRow.ignition.at);
     const session: TradingSession = minute < 570 ? "pre" : minute < 960 ? "regular" : "post";
     ignition = { session, minute, row: ignitionRow };
   }
@@ -142,11 +150,6 @@ function walkThrough(random: Random, keys: readonly (readonly [number, number])[
   const [lastMinute, lastPrice] = keys[keys.length - 1];
   points.push({ minute: lastMinute, price: lastPrice });
   return points;
-}
-
-/** Seconds for a New York wall-clock time read as UTC, as the chart expects. */
-function wallClockSeconds(isoDate: string, minute: number): number {
-  return Date.UTC(Number(isoDate.slice(0, 4)), Number(isoDate.slice(5, 7)) - 1, Number(isoDate.slice(8, 10))) / 1000 + minute * MINUTE;
 }
 
 /**
@@ -254,8 +257,6 @@ function dailyHistory(symbol: string, days: string[], lastClose: number, company
   }));
 }
 
-const dateSeconds = (isoDate: string) => Date.UTC(Number(isoDate.slice(0, 4)), Number(isoDate.slice(5, 7)) - 1, Number(isoDate.slice(8, 10))) / 1000;
-
 const RANGE_DAYS: Record<Exclude<StockRange, "1d" | "5d" | "all">, number> = { "1m": 21, "6m": 126, "1y": 252 };
 
 interface StockDay {
@@ -288,11 +289,9 @@ function chartFor(day: StockDay, range: StockRange): StockChart {
     return {
       range,
       intraday: true,
-      points: today.map((p) => ({ time: wallClockSeconds(tradeDate, p.minute), price: roundPrice(p.price), volume: p.volume })),
-      ignition: ignition
-        ? { time: wallClockSeconds(tradeDate, Math.floor(ignition.minute / BAR_MINUTES) * BAR_MINUTES), clock: ignition.row.ignition!.time }
-        : null,
       previousClose: plan.previousClose,
+      points: today.map((p) => ({ time: etAtMinute(tradeDate, p.minute), price: roundPrice(p.price), volume: p.volume })),
+      ignition: ignition ? { at: ignition.row.ignition!.at } : null,
     };
   }
 
@@ -300,7 +299,7 @@ function chartFor(day: StockDay, range: StockRange): StockChart {
     const days = tradingDaysUntil(tradeDate, 5);
     // The four days before today, ending at the previous close.
     const history = dailyHistory(symbol, days.slice(0, -1), plan.previousClose, company);
-    const points: StockChartPoint[] = [];
+    const points: IntradayPoint[] = [];
     days.slice(0, -1).forEach((day, d) => {
       const random = seededRandom(`5d:${symbol}:${day}`);
       const open = d === 0 ? history[0].price * 1.02 : history[d - 1].price;
@@ -311,18 +310,18 @@ function chartFor(day: StockDay, range: StockRange): StockChart {
         [19 * 60 + 30, close],
       ];
       for (const p of walkThrough(random, keys, 30, 0.015)) {
-        points.push({ time: wallClockSeconds(day, p.minute), price: roundPrice(p.price), volume: Math.round(history[d].volume / 32) });
+        points.push({ time: etAtMinute(day, p.minute), price: roundPrice(p.price), volume: Math.round(history[d].volume / 32) });
       }
     });
     for (let i = 0; i < today.length; i += 6) {
       const bucket = today.slice(i, i + 6);
       points.push({
-        time: wallClockSeconds(tradeDate, bucket[0].minute),
+        time: etAtMinute(tradeDate, bucket[0].minute),
         price: roundPrice(bucket[bucket.length - 1].price),
         volume: bucket.reduce((sum, p) => sum + p.volume, 0),
       });
     }
-    return { range, intraday: true, points, ignition: null, previousClose: null };
+    return { range, intraday: true, previousClose: null, points, ignition: null };
   }
 
   const lastPrice = today[today.length - 1].price;
@@ -337,28 +336,23 @@ function chartFor(day: StockDay, range: StockRange): StockChart {
     return {
       range,
       intraday: false,
+      previousClose: null,
       points: closes.map((price, i) => ({
-        time: dateSeconds(addDays(tradeDate, -7 * (weeks - 1 - i))),
+        date: addDays(tradeDate, -7 * (weeks - 1 - i)),
         price: roundPrice(price),
         volume: Math.round(company.avgVolume30d * 5 * Math.exp(random.normal() * 0.7)),
       })),
       ignition: null,
-      previousClose: null,
     };
   }
 
   const days = tradingDaysUntil(tradeDate, RANGE_DAYS[range]);
   const history = dailyHistory(symbol, tradingDaysUntil(previousTradingDay(tradeDate), RANGE_DAYS["1y"]), plan.previousClose, company).slice(-(days.length - 1));
-  return {
-    range,
-    intraday: false,
-    points: [
-      ...history.map((d) => ({ time: dateSeconds(d.day), price: d.price, volume: d.volume })),
-      { time: dateSeconds(tradeDate), price: roundPrice(lastPrice), volume: todayVolume },
-    ],
-    ignition: null,
-    previousClose: null,
-  };
+  const points: DailyPoint[] = [
+    ...history.map((d) => ({ date: d.day, price: d.price, volume: d.volume })),
+    { date: tradeDate, price: roundPrice(lastPrice), volume: todayVolume },
+  ];
+  return { range, intraday: false, previousClose: null, points, ignition: null };
 }
 
 /** The chart for one time range. */
@@ -373,7 +367,7 @@ interface Featured {
   corporateActions: CorporateAction[];
   earnings: StockEarnings;
   dilution: StockDilution;
-  poll: StockDetail["poll"];
+  poll: StockPoll;
   commentTotal: number;
   /** [clock "HH:mm" today, or a date], form, source key, title. */
   news: readonly (readonly [string, FilingForm | null, SourceKey, Text])[];
@@ -392,9 +386,10 @@ const FEATURED: Record<string, Featured> = {
   KRVX: {
     formerSymbols: ["ORVB"],
     corporateActions: [
-      { date: "2026-10-28", kind: "reverseSplit", ratio: 20, fromSymbol: null, toSymbol: null, closeBefore: 0.07, openAfter: 1.38, after30dPct: -18.0 },
-      { date: "2025-06-12", kind: "rename", ratio: null, fromSymbol: "ORVB", toSymbol: "KRVX", closeBefore: null, openAfter: null, after30dPct: null },
-      { date: "2024-11-04", kind: "reverseSplit", ratio: 10, fromSymbol: null, toSymbol: null, closeBefore: 0.11, openAfter: 1.02, after30dPct: -46.1 },
+      { date: "2026-10-28", kind: "reverseSplit", sharesBefore: 20, sharesAfter: 1, closeBefore: 0.07, openAfter: 1.38, after30dPct: -18.0 },
+      { date: "2025-06-12", kind: "symbolChange", fromSymbol: "ORVB", toSymbol: "KRVX" },
+      { date: "2025-06-12", kind: "rename", fromName: "Orvalyn Biosciences", toName: "Kravix Therapeutics" },
+      { date: "2024-11-04", kind: "reverseSplit", sharesBefore: 10, sharesAfter: 1, closeBefore: 0.11, openAfter: 1.02, after30dPct: -46.1 },
     ],
     earnings: {
       next: { date: "2027-03-18", timing: "post", estimated: true },
@@ -469,9 +464,8 @@ function generatedFeatured(symbol: string, plan: DayPlan, tradeDate: string): Fe
     corporateActions.push({
       date: addDays(tradeDate, -random.int(20, 400)),
       kind: "reverseSplit",
-      ratio,
-      fromSymbol: null,
-      toSymbol: null,
+      sharesBefore: ratio,
+      sharesAfter: 1,
       closeBefore,
       openAfter: round(closeBefore * ratio * random.between(0.85, 1.05), 2),
       after30dPct: round(random.between(-70, 15), 1),
@@ -482,16 +476,7 @@ function generatedFeatured(symbol: string, plan: DayPlan, tradeDate: string): Fe
     const former = `${symbol.slice(0, 2)}${random.pick(["Q", "X", "B", "L"])}${random.pick(["A", "N", "T", "S"])}`;
     if (former !== symbol) {
       formerSymbols.push(former);
-      corporateActions.push({
-        date: addDays(tradeDate, -random.int(60, 700)),
-        kind: "rename",
-        ratio: null,
-        fromSymbol: former,
-        toSymbol: symbol,
-        closeBefore: null,
-        openAfter: null,
-        after30dPct: null,
-      });
+      corporateActions.push({ date: addDays(tradeDate, -random.int(60, 700)), kind: "symbolChange", fromSymbol: former, toSymbol: symbol });
     }
   }
   corporateActions.sort((a, b) => b.date.localeCompare(a.date));
@@ -612,7 +597,7 @@ function peersOf(symbol: string, company: Company, locale: Locale, now: Date): S
   const random = seededRandom(`peers:${symbol}`);
   const seen = new Set([symbol]);
   const peers: StockPeer[] = [];
-  for (const row of [...day.boards.regular.rows, ...day.boards.post.rows, ...day.boards.pre.rows]) {
+  for (const row of [...day.boards.regular.rows, ...day.boards.post.rows, ...day.boards.pre.rows] as SampleRow[]) {
     if (peers.length === 3) break;
     if (seen.has(row.symbol) || sectorGroup(companyFor(row.symbol).sector) !== group) continue;
     seen.add(row.symbol);
@@ -638,73 +623,103 @@ export function mockStockDetail(rawSymbol: string, locale: Locale, now: Date): S
   const featured = FEATURED[symbol] ?? generatedFeatured(symbol, plan, tradeDate);
   const rows = findOnLatestBoards(symbol, locale, now);
 
-  // Which price leads depends on where the (delayed) trading day is.
+  // Which price leads depends on where the (delayed) trading day is. The API only has the close.
   const asOf = new Date(now.getTime() - DATA_DELAY_MS);
   const phase = etWallClock(asOf).date === tradeDate ? marketPhase(asOf) : "closed";
   const pre = phase === "pre";
   const headline = pre ? plan.pre : plan.regular;
   const price = headline.price;
   const change = round(price - plan.previousClose, price < 1 ? 4 : 2);
-  const extended: StockDetail["quote"]["extended"] =
-    phase === "regular"
-      ? { session: "pre", price: plan.pre.price, changePct: plan.pre.changePct }
-      : (phase === "post" || phase === "closed") && plan.post
-        ? { session: "post", price: plan.post.price, changePct: plan.post.changePct }
-        : null;
+  const afterHours = (phase === "post" || phase === "closed") && plan.post ? plan.post : null;
 
   const chart = chartFor(day, "1d");
+  // The day's points as drawn, so the quote's open, high and low always agree with the chart.
+  const drawn = (chart.intraday ? chart.points : []).map((p) => ({ minute: etMinutes(p.time), price: p.price }));
   const regularHours = sessionHours("regular", tradeDate);
-  const regularPoints = chart.points.filter((p) => {
-    const minute = (p.time / MINUTE) % 1440;
-    return minute >= regularHours.open && minute < regularHours.close;
-  });
-  const sessionPoints = pre ? chart.points : regularPoints;
+  const prePoints = drawn.filter((p) => p.minute < regularHours.open);
+  const regularPoints = drawn.filter((p) => p.minute >= regularHours.open && p.minute < regularHours.close);
+  const postPoints = drawn.filter((p) => p.minute >= regularHours.close);
+  const sessionPoints = pre ? drawn : regularPoints;
   const volume = pre ? plan.pre.volume : plan.regular.volume;
+  const low = (points: { price: number }[], fallback: number) => (points.length ? Math.min(...points.map((p) => p.price)) : fallback);
+  const high = (points: { price: number }[], fallback: number) => (points.length ? Math.max(...points.map((p) => p.price)) : fallback);
 
   const yearChart = chartFor(day, "1y");
-  const yearPrices = [...yearChart.points.map((p) => p.price), plan.regular.high, plan.regular.low];
-  const ignitionRow = plan.ignition?.row;
+  const yearPoints = yearChart.intraday ? [] : yearChart.points;
+  const yearPrices = [...yearPoints.map((p) => p.price), plan.regular.high, plan.regular.low];
+  const ignition = plan.ignition;
   const boardRow = rows.regular ?? rows.pre ?? rows.post;
+  const listed = seededRandom(`listed:${symbol}`);
 
   return {
+    source: "sample",
     generatedAt: now.getTime(),
     tradeDate,
     profile: {
       symbol,
       name: company.name,
+      type: "COMMON",
       exchange: company.exchange,
       listing: company.listing,
       sector: sectorName(company.sector, locale),
+      industry: null,
+      country: "United States",
+      listedOn: { date: addDays(tradeDate, -listed.int(400, 4000)), precision: "day" },
+      delistedOn: null,
       marketCap: Math.round(price * company.sharesOutstanding),
-      float: company.float,
+      marketCapAsOf: tradeDate,
       sharesOutstanding: company.sharesOutstanding,
+      avgVolume30d: company.avgVolume30d,
+      week52: { low: roundPrice(Math.min(...yearPrices)), high: roundPrice(Math.max(...yearPrices)), since: yearPoints[0]?.date ?? tradeDate },
+      float: company.float,
       shortInterestPct: company.shortInterestPct,
       institutionalPct: company.institutionalPct,
-      avgVolume30d: company.avgVolume30d,
-      week52: { low: roundPrice(Math.min(...yearPrices)), high: roundPrice(Math.max(...yearPrices)) },
     },
     quote: {
+      tradeDate,
       price,
-      priceKind: pre ? "pre" : phase === "regular" ? "regular" : "close",
+      previousClose: plan.previousClose,
       change,
       changePct: headline.changePct,
-      extended,
-      // High and low as far as the delayed chart has got, so the two always agree.
+      // High and low as far as the delayed chart has got.
       open: sessionPoints[0]?.price ?? plan.pre.price,
-      high: sessionPoints.length ? Math.max(...sessionPoints.map((p) => p.price)) : price,
-      low: sessionPoints.length ? Math.min(...sessionPoints.map((p) => p.price)) : price,
-      previousClose: plan.previousClose,
+      high: high(sessionPoints, price),
+      low: low(sessionPoints, price),
       volume,
       turnover: pre ? Math.round(volume * price) : plan.regular.turnover,
       relativeVolume: pre ? (rows.pre?.relativeVolume ?? round(volume / company.avgVolume30d, 1)) : plan.regular.relativeVolume,
-      turnoverRatePct: Math.round((volume / company.float) * 100),
-      asOf: asOf.toISOString(),
+      preMarket: prePoints.length ? { high: high(prePoints, plan.pre.high), low: low(prePoints, plan.pre.price), volume: plan.pre.volume } : null,
+      afterHours: afterHours
+        ? {
+            price: afterHours.price,
+            changePct: afterHours.changePct,
+            high: high(postPoints, afterHours.high),
+            low: low(postPoints, afterHours.price),
+            volume: afterHours.volume,
+          }
+        : null,
+      asOf: formatEtIso(asOf),
+      priceKind: pre ? "pre" : phase === "regular" ? "regular" : "close",
+      extended:
+        phase === "regular"
+          ? { session: "pre", price: plan.pre.price, changePct: plan.pre.changePct }
+          : afterHours
+            ? { session: "post", price: afterHours.price, changePct: afterHours.changePct }
+            : null,
     },
-    ignition: ignitionRow?.ignition ? { kind: ignitionRow.ignition.kind, time: ignitionRow.ignition.time, stage: ignitionRow.stage } : null,
+    ignition: ignition?.row.ignition
+      ? {
+          session: ignition.session,
+          at: ignition.row.ignition.at,
+          count: ignition.row.ignition.count,
+          kind: ignition.row.ignition.kind,
+          stage: ignition.row.stage,
+        }
+      : null,
     formerSymbols: featured.formerSymbols,
-    chart,
-    news: newsItems(symbol, featured, tradeDate, locale, boardRow ? { text: boardRow.news, minute: plan.ignition?.minute ?? minutesOf(boardRow.foundAt) } : null),
     corporateActions: featured.corporateActions,
+    chart,
+    news: newsItems(symbol, featured, tradeDate, locale, boardRow ? { text: boardRow.news, minute: plan.ignition?.minute ?? etMinutes(boardRow.foundAt) } : null),
     earnings: featured.earnings,
     dilution: featured.dilution,
     peers: peersOf(symbol, company, locale, now),
@@ -713,8 +728,15 @@ export function mockStockDetail(rawSymbol: string, locale: Locale, now: Date): S
   };
 }
 
+/** The up-or-down poll and the discussion's first page: sample data even when the page reads the API, which has neither yet. */
+export function mockStockSocial(rawSymbol: string, locale: Locale, now: Date): Pick<StockDetail, "poll" | "comments"> {
+  const symbol = normalizeTicker(rawSymbol) ?? rawSymbol;
+  const day = stockDay(symbol, locale, now);
+  const featured = FEATURED[symbol] ?? generatedFeatured(symbol, day.plan, day.tradeDate);
+  return { poll: featured.poll, comments: mockStockComments(symbol, locale, "latest", null, now) };
+}
+
 /** The tickers worth prerendering: everything in the top ten of the latest boards. */
 export function featuredTickers(now: Date): string[] {
-  const day = mockMoversDay("zh", now)!;
-  return [...new Set(Object.values(day.boards).flatMap((board) => board.rows.slice(0, 10).map((row) => row.symbol)))];
+  return topTickers(mockMoversDay("zh", now)!);
 }

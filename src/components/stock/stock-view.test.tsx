@@ -1,7 +1,9 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { mockStockComments, mockStockDetail } from "@/lib/api/mock/stock";
+import { stockDetailFromApi } from "@/lib/api/from-api";
+import { mockStockComments, mockStockDetail, mockStockSocial } from "@/lib/api/mock/stock";
+import { DAY_CHART, STOCK } from "@/test/api-v1-examples";
 import { renderWithProviders } from "@/test/render";
 import { StockView } from "./stock-view";
 
@@ -75,12 +77,15 @@ describe("StockView", () => {
     expect(news.getByText("S-3 增发")).toBeInTheDocument();
   });
 
-  it("tabulates reverse splits, renames and earnings", () => {
+  it("tabulates reverse splits, new symbols and names, and earnings", () => {
     renderStock("KRVX");
     const splits = section("合股与改名");
-    expect(within(splits.getAllByRole("row")[1]).getByText("合股 1 : 20")).toBeInTheDocument();
-    expect(within(splits.getAllByRole("row")[1]).getByText("−18.0%")).toBeInTheDocument();
-    expect(within(splits.getAllByRole("row")[2]).getByText("改名 ORVB → KRVX")).toBeInTheDocument();
+    const row = (n: number) => within(splits.getAllByRole("row")[n]);
+    expect(row(1).getByText("合股 1 : 20")).toBeInTheDocument();
+    expect(row(1).getByText("−18.0%")).toBeInTheDocument();
+    expect(row(2).getByText("改代码 ORVB → KRVX")).toBeInTheDocument();
+    expect(row(2).getAllByText("—")).toHaveLength(3);
+    expect(row(3).getByText("改名 Orvalyn Biosciences → Kravix Therapeutics")).toBeInTheDocument();
 
     const earnings = section("财报");
     expect(earnings.getByText("3/18 盘后")).toBeInTheDocument();
@@ -149,6 +154,35 @@ describe("StockView", () => {
     expect(discussion.getByRole("textbox", { name: "发表评论" })).toHaveValue("回复 [用户 A]：");
     await user.click(discussion.getByRole("button", { name: "发布" }));
     expect(discussion.getByRole("status")).toHaveTextContent("登录后才能发言，登录功能还没上线。");
+  });
+
+  it("shows what the API has and leaves out the sections it does not have yet", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-04T15:00:00Z")); // 10:00 ET the next day
+    const now = new Date();
+    const detail = stockDetailFromApi(STOCK, DAY_CHART, { generatedAt: now.getTime(), fallbackTradeDate: "2026-12-04", social: mockStockSocial("KRVX", "zh", now) });
+    renderWithProviders(<StockView detail={detail} />, { locale: "zh" });
+
+    expect(screen.getByText(/盘后 \$2\.71/)).toHaveTextContent("收盘价 · 盘后 $2.71 +9.7% · 截至美东 12/3 20:00");
+    for (const tag of ["点火 06:56", "曾用代码 XAAA"]) expect(screen.getByText(tag)).toBeInTheDocument();
+    expect(screen.queryByText(/示例数据/)).not.toBeInTheDocument();
+
+    const quote = section("价格走势");
+    expect(quote.getByText("开盘").nextElementSibling).toHaveTextContent("$1.62");
+    expect(quote.getByText("换手率").nextElementSibling).toHaveTextContent("—");
+
+    const stats = section("关键数据");
+    expect(stats.getByText("流通盘").nextElementSibling).toHaveTextContent("—");
+    expect(stats.getByText("行业").nextElementSibling).toHaveTextContent("Health Care");
+    expect(stats.getByText("已按合股比例复权 · 数据自 10/12 起")).toBeInTheDocument();
+
+    const splits = section("合股与改名");
+    expect(splits.getByText("合股 1 : 20")).toBeInTheDocument();
+    expect(splits.getByText("改代码 XAAA → KRVX")).toBeInTheDocument();
+
+    for (const name of ["新闻与公告", "财报", "稀释雷达", "同板块异动"]) expect(screen.queryByRole("region", { name })).not.toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "页内导航" })).toHaveTextContent(`合股与改名讨论${detail.comments.total}`);
+    expect(section("猜涨跌").getByText("1,204 人参与")).toBeInTheDocument();
   });
 
   it("makes a page for any ticker, in English too", () => {

@@ -2,6 +2,14 @@ import { LANGUAGE_TAGS, type Locale } from "@/i18n/routing";
 
 const MINUS = "−";
 
+/** What a cell shows for a number the data does not have. */
+export const NO_VALUE = "—";
+
+/** A value through its formatter, or "—" when the data does not have it. */
+export function formatOptional<T>(value: T | null | undefined, format: (value: T) => string): string {
+  return value === null || value === undefined ? NO_VALUE : format(value);
+}
+
 /** "+57.3%", "−8.0%", "0.0%". */
 export function formatSignedPercent(value: number, fractionDigits = 1): string {
   const magnitude = Math.abs(value).toFixed(fractionDigits);

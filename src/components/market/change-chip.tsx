@@ -1,8 +1,9 @@
-import { formatSignedPercent } from "@/lib/format";
+import { formatSignedPercent, NO_VALUE } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-/** The day's change on a tinted chip, as in the movers table. */
-export function ChangeChip({ value }: { value: number }) {
+/** The day's change on a tinted chip, as in the movers table; a plain "—" when the change is not known. */
+export function ChangeChip({ value }: { value: number | null }) {
+  if (value === null) return <span className="inline-block min-w-[62px] text-muted-foreground">{NO_VALUE}</span>;
   return (
     <span
       className={cn(

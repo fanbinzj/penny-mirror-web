@@ -1,6 +1,9 @@
 import { screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { topOfBoards } from "@/lib/api/boards";
+import { moversDayFromApi } from "@/lib/api/from-api";
 import { mockMoversSnapshot } from "@/lib/api/mock/movers";
+import { MOVERS } from "@/test/api-v1-examples";
 import { renderWithProviders } from "@/test/render";
 import { MoversSection } from "./movers-section";
 
@@ -79,6 +82,22 @@ describe("MoversSection", () => {
     expect(panel("盘后").getByRole("table")).toBeInTheDocument();
     expect(panel("盘后").getByText("已结束 · 最终榜")).toBeInTheDocument();
     expect(panel("盘后").getByText("LUMQ")).toBeInTheDocument();
+  });
+
+  it("shows the API's latest day as that day's final boards, with what it lacks left blank", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-04T15:00:00Z")); // Friday 10:00 ET, the boards are Thursday's
+    const snapshot = topOfBoards(moversDayFromApi(MOVERS, Date.now()));
+    renderWithProviders(<MoversSection snapshot={snapshot} renderedAt={Date.now()} />, { locale: "zh" });
+    expect(screen.getByText("12/3 最终榜")).toBeInTheDocument();
+    expect(screen.queryByText(/示例数据|延迟 15 分钟/)).not.toBeInTheDocument();
+    expect(panel("盘后").getByText("已结束 · 最终榜")).toBeInTheDocument();
+    expect(panel("盘后").getByText("这个时段没有上榜的股票。")).toBeInTheDocument();
+    expect(panel("盘后").getByText(/截至 12\/3 20:00/)).toBeInTheDocument();
+    // Ignited, but what set it off is not known yet.
+    const first = within(panel("盘中").getByText("KRVX").closest("a")!);
+    expect(first.getByText("点火 09:44 ×3")).toBeInTheDocument();
+    expect(first.getByText("+57.3%")).toBeInTheDocument();
   });
 
   it("speaks English", () => {

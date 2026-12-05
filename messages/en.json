@@ -38,7 +38,7 @@
   },
   "Movers": {
     "title": "Movers",
-    "hours": "Pre-market 04:00–09:30 · Regular 09:30–16:00 · After-hours 16:00–20:00 (ET) · Sample data",
+    "hours": "Pre-market 04:00–09:30 · Regular 09:30–16:00 · After-hours 16:00–20:00 (ET){source, select, sample { · Sample data} other {}}",
     "sessions": {
       "pre": "Pre-market",
       "regular": "Regular",
@@ -46,8 +46,10 @@
     },
     "statusLive": "{session} open",
     "statusClosed": "Market closed",
-    "clock": "ET {et} · Delayed 15 min",
-    "clockWithLocal": "ET {et} · Local {local} · Delayed 15 min",
+    "statusFinal": "Final boards for {date}",
+    "emptyBoard": "No movers in this session.",
+    "clock": "ET {et}{source, select, sample { · Delayed 15 min} other {}}",
+    "clockWithLocal": "ET {et} · Local {local}{source, select, sample { · Delayed 15 min} other {}}",
     "panelStatus": {
       "live": "Live",
       "done": "Closed · Final",
@@ -81,6 +83,7 @@
       "breakout": "Breakout",
       "gap": "Gap"
     },
+    "ignited": "Ignited",
     "noIgnition": "No ignition",
     "marks": {
       "brokeDown": "Broke down",
@@ -163,9 +166,9 @@
     "backHome": "← Back to home"
   },
   "MoversPage": {
-    "statusLine": "New York {et} · {status} · Delayed 15 minutes · Sample data",
-    "statusLineWithLocal": "New York {et} · Local {local} · {status} · Delayed 15 minutes · Sample data",
-    "pastDay": "Final boards for {date} · Sample data",
+    "statusLine": "New York {et} · {status}{source, select, sample { · Delayed 15 minutes · Sample data} other {}}",
+    "statusLineWithLocal": "New York {et} · Local {local} · {status}{source, select, sample { · Delayed 15 minutes · Sample data} other {}}",
+    "pastDay": "Final boards for {date}{source, select, sample { · Sample data} other {}}",
     "tradeDate": "Trading day",
     "exportCsv": "Export CSV",
     "sessionsLabel": "Session",
@@ -257,7 +260,8 @@
     "breadcrumb": "Breadcrumb",
     "tags": {
       "ignition": "Ignited {time} · {stage}",
-      "reverseSplit": "1:{ratio} reverse split · effective {date}",
+      "ignitionAt": "Ignited {time}",
+      "reverseSplit": "{after}-for-{before} reverse split · effective {date}",
       "formerSymbol": "Formerly {symbol}",
       "lowFloat": "Ultra-low float",
       "atm": "ATM offering active"
@@ -271,7 +275,8 @@
       "pre": "Pre-market",
       "post": "After hours"
     },
-    "clock": "New York {time} · Delayed 15 minutes · Sample data",
+    "clock": "{source, select, sample {New York {time} · Delayed 15 minutes · Sample data} other {As of {time} ET}}",
+    "noQuote": "No quote yet",
     "watch": "Watch",
     "watching": "Watching",
     "share": "Share",
@@ -292,6 +297,7 @@
       "ignitionMarker": "Ignited {time}",
       "summary": "{symbol}, {range}: from {from} to {to}, high {high}, low {low}",
       "loading": "Loading…",
+      "empty": "No prices for this period.",
       "loadFailed": "Could not load the chart. Please try again later."
     },
     "quote": {
@@ -324,8 +330,11 @@
       "closeBefore": "Close before",
       "openAfter": "Open after",
       "after30d": "Next 30 days",
-      "reverseSplit": "1 : {ratio} reverse split",
+      "reverseSplit": "{after}-for-{before} reverse split",
+      "split": "{after}-for-{before} split",
+      "symbolChange": "Symbol {from} → {to}",
       "rename": "Renamed {from} → {to}",
+      "upcoming": "Upcoming",
       "empty": "No reverse splits or renames."
     },
     "earnings": {
@@ -398,7 +407,8 @@
       "week52Low": "52-week low {price}",
       "week52High": "52-week high {price}",
       "week52Position": "The price is {pct} of the way through its 52-week range",
-      "adjusted": "Adjusted for reverse splits"
+      "adjusted": "Adjusted for reverse splits",
+      "since": "data since {date}"
     },
     "dilution": {
       "title": "Dilution radar",
@@ -423,5 +433,11 @@
       "empty": "No movers in this sector today."
     },
     "skeleton": "Loading the stock…"
+  },
+  "Error": {
+    "title": "Something went wrong",
+    "body": "The data isn't available right now. Please try again shortly.",
+    "retry": "Try again",
+    "backHome": "← Back to home"
   }
 }

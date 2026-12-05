@@ -1,71 +1,42 @@
 /**
- * Data the website reads. Today it comes from the mock in ./mock; these shapes are the draft
- * contract for the Spring Boot API that will replace it. Text fields arrive in the requested locale.
+ * Data the pages read. Movers and stock data follow the website API's version 1 (./v1.ts, from
+ * penny_mirror_backend's docs/api.md); the few fields the site adds are marked as such. Everything else
+ * (polls, replays, stats, strategies, on this day, comments) has no API yet and comes from ./mock.
  */
 import type { TradingSession } from "@/lib/market/session";
+import type * as v1 from "./v1";
 
-/** How the ignition board classifies a mover's momentum. */
-export type MoverStage = "gapOpen" | "continuing" | "platform" | "weakening" | "secondWave" | "notIgnited";
+export type {
+  CorporateAction,
+  DailyPoint,
+  IgnitionKind,
+  IntradayPoint,
+  ListingPrecision,
+  MoverMark,
+  MoverRow,
+  MoverStage,
+  SecurityType,
+  StockRange,
+} from "./v1";
+export { STOCK_RANGES } from "./v1";
 
-/** What set a move off: a news item, a breakout above a prior high, or a gap at the open. */
-export type IgnitionKind = "news" | "breakout" | "gap";
+/** Where a payload came from: the website API, or the sample data in ./mock (when PENNY_API_URL is not set). Pages label sample data. */
+export type DataSource = "api" | "sample";
 
-/** Warning marks from the board: broke below a key level, gapped, or trading activity dried up. */
-export type MoverMark = "brokeDown" | "gapped" | "lowActivity";
-
-export interface MoverRow {
-  /** Position on the board, from 1. */
-  rank: number;
-  symbol: string;
-  /** Last price in USD, delayed. */
-  price: number;
-  /** Change versus the previous close, percent. */
-  changePct: number;
-  /** Highest change versus the previous close reached in the session, percent. */
-  highPct: number;
-  /** First ignition of the session (US Eastern wall clock, HH:mm), what set it off and how often it ignited; null if it never did. */
-  ignition: { kind: IgnitionKind; time: string; count: number } | null;
-  /** How strongly the news behind the move scores: positive bullish, negative bearish, 0 for no news. */
-  newsScore: number;
-  /** When the board first listed the stock (US Eastern wall clock, HH:mm:ss). */
-  foundAt: string;
-  stage: MoverStage;
-  mark: MoverMark | null;
-  /** The headline behind the move, or why there is none. */
-  news: string;
-}
-
-/** A row of the full movers page: the board row plus the session's trading detail. */
-export interface MoverDetail extends MoverRow {
-  /** Company name. */
-  name: string;
-  /** Session volume ÷ the 30-day average volume at the same time of day. */
-  relativeVolume: number;
-  /** Shares traded in the session. */
-  volume: number;
-  /** Dollar value traded in the session. */
-  turnover: number;
-  /** Shares available to trade. */
-  float: number;
-  /** Prices through the session, oldest first, for the sparkline. */
-  trend: number[];
-}
-
-export interface MoverBoard<Row extends MoverRow = MoverRow> {
-  session: TradingSession;
+/** A movers board as the pages use it: the API's board plus the trading day it is from (added by the site). */
+export interface MoverBoard extends v1.MoverBoard {
   /**
-   * US Eastern trading date of the board, YYYY-MM-DD. A session that has not started yet
-   * today shows the previous trading day's final board.
+   * US Eastern trading date, YYYY-MM-DD. Every board of an API day is that day's. The sample data runs
+   * the latest day live, where a session that has not opened yet shows the previous day's final board.
    */
   tradeDate: string;
-  /** Stocks on the board, and how many of them ignited. */
-  total: number;
-  ignited: number;
-  /** In rank order: the top of the board on the home page, every row on the movers page. */
-  rows: Row[];
 }
 
+/** The home page's boards: the top ten of each session. Version 1 of the API has no live boards, so this is the latest day's. */
 export interface MoversSnapshot {
+  source: DataSource;
+  /** The trading day the boards are for (see MoverBoard.tradeDate for the sample data's exception). */
+  tradeDate: string;
   /** The instant the delayed data reflects, ISO 8601. */
   asOf: string;
   boards: Record<TradingSession, MoverBoard>;
@@ -73,13 +44,13 @@ export interface MoversSnapshot {
 
 /** Every row of one trading day's three boards: the movers page. */
 export interface MoversDay {
-  /** When the payload was assembled, ms since epoch; the page's clock starts from it. */
+  source: DataSource;
+  /** When the payload was assembled, ms since epoch; the page's clock starts from it. Added by the site. */
   generatedAt: number;
-  /** The trading date asked for, or the latest one, YYYY-MM-DD. */
   tradeDate: string;
-  /** The instant the delayed data reflects, ISO 8601; the end of the day for a past date. */
+  /** The instant the delayed data reflects, ISO 8601; the end of after-hours trading for a finished day. */
   asOf: string;
-  boards: Record<TradingSession, MoverBoard<MoverDetail>>;
+  boards: Record<TradingSession, MoverBoard>;
 }
 
 export interface VotePoll {
@@ -188,55 +159,28 @@ export interface HomeData {
 
 // ── Stock page ──────────────────────────────────────────────────────────────
 
-export const STOCK_RANGES = ["1d", "5d", "1m", "6m", "1y", "all"] as const;
-export type StockRange = (typeof STOCK_RANGES)[number];
+/** Who the company is and its key numbers: the API's stock fields, less the quote and the history. */
+export type StockProfile = Omit<v1.StockResponse, "quote" | "ignition" | "formerSymbols" | "corporateActions">;
 
-export interface StockQuote {
-  /** The headline price: the pre-market price before the open, the running price during the session, then the close. */
-  price: number;
+/** The latest trading day's quote: the API's, plus which price leads (added by the site). */
+export interface StockQuote extends v1.StockQuote {
+  /**
+   * The headline price. The API only has the close; the sample data also runs the day live, leading
+   * with the pre-market price before the open and the running price during the session.
+   */
   priceKind: "pre" | "regular" | "close";
-  /** Change versus the previous close. */
-  change: number;
-  changePct: number;
-  /** The other extended-hours price worth showing: the pre-market close during the session, the after-hours price after it. */
-  extended: { session: "pre" | "post"; price: number; changePct: number } | null;
-  open: number;
-  high: number;
-  low: number;
-  previousClose: number;
-  volume: number;
-  turnover: number;
-  relativeVolume: number;
-  /** Volume ÷ float, percent. */
-  turnoverRatePct: number;
-  /** The instant the delayed quote reflects, ISO 8601. */
-  asOf: string;
+  /** The extended-hours price shown next to it: the pre-market price during the session, the after-hours price after it. */
+  extended: { session: "pre" | "post"; price: number; changePct: number | null } | null;
 }
 
-export interface StockProfile {
-  symbol: string;
-  name: string;
-  exchange: string;
-  /** Listing tier, as shown under 上市 (e.g. "NASDAQ CM"). */
-  listing: string;
-  sector: string;
-  marketCap: number;
-  float: number;
-  sharesOutstanding: number;
-  shortInterestPct: number;
-  institutionalPct: number;
-  avgVolume30d: number;
-  /** Split-adjusted. */
-  week52: { low: number; high: number };
+/** The latest day's first ignition: the API's, plus what set it off and the stage, which the API does not send yet. */
+export interface StockIgnition extends v1.StockIgnition {
+  kind: v1.IgnitionKind | null;
+  stage: v1.MoverStage | null;
 }
 
-/** Today's ignition on the board, if the stock ignited. */
-export interface StockIgnition {
-  kind: IgnitionKind;
-  /** US Eastern wall clock, HH:mm. */
-  time: string;
-  stage: MoverStage;
-}
+export type StockChart = v1.StockChartResponse;
+export type StockChartPoint = v1.IntradayPoint | v1.DailyPoint;
 
 /** SEC forms the news list labels; null marks an ordinary news story. */
 export type FilingForm = "8-K" | "10-Q" | "424B5" | "S-1" | "S-3";
@@ -248,22 +192,6 @@ export interface StockNewsItem {
   title: string;
   form: FilingForm | null;
   source: string;
-}
-
-export interface CorporateAction {
-  /** Effective date, YYYY-MM-DD. */
-  date: string;
-  kind: "reverseSplit" | "rename";
-  /** Shares merged into one, for a reverse split (20 for 1:20). */
-  ratio: number | null;
-  /** For a rename. */
-  fromSymbol: string | null;
-  toSymbol: string | null;
-  /** Last close before and first open after a reverse split. */
-  closeBefore: number | null;
-  openAfter: number | null;
-  /** Change over the 30 trading days after the event; null if too recent or not meaningful. */
-  after30dPct: number | null;
 }
 
 export interface EarningsQuarter {
@@ -332,42 +260,26 @@ export interface StockCommentsPage {
   nextCursor: string | null;
 }
 
-export interface StockChartPoint {
-  /**
-   * Seconds since the epoch. Intraday points carry the US Eastern wall clock read as UTC
-   * (so 09:30 ET is 09:30Z), which the chart prints as is; daily points carry midnight UTC of the date.
-   */
-  time: number;
-  price: number;
-  volume: number;
-}
-
-export interface StockChart {
-  range: StockRange;
-  intraday: boolean;
-  points: StockChartPoint[];
-  /** Today's ignition on the 1-day chart: the point's time (as above) and the clock reading. */
-  ignition: { time: number; clock: string } | null;
-  /** The 1-day chart's reference line. */
-  previousClose: number | null;
-}
-
 export interface StockDetail {
+  source: DataSource;
   /** When the payload was assembled, ms since epoch. */
   generatedAt: number;
-  /** The trading day the quote and the 1-day chart are for, YYYY-MM-DD. */
+  /** The trading day the page is about: the quote's, or the latest one when the stock has no quote. */
   tradeDate: string;
   profile: StockProfile;
-  quote: StockQuote;
+  quote: StockQuote | null;
   ignition: StockIgnition | null;
   /** Symbols the company traded under before, most recent first. */
   formerSymbols: string[];
+  corporateActions: v1.CorporateAction[];
+  /** The 1-day chart. */
   chart: StockChart;
-  news: StockNewsItem[];
-  corporateActions: CorporateAction[];
-  earnings: StockEarnings;
-  dilution: StockDilution;
-  peers: StockPeer[];
+  /** Not in the API's version 1: only the sample data has these, and the page leaves out a section that is missing. */
+  news?: StockNewsItem[];
+  earnings?: StockEarnings;
+  dilution?: StockDilution;
+  peers?: StockPeer[];
+  /** No API yet (they need sign-in and somewhere to write): sample data either way. */
   poll: StockPoll;
   comments: StockCommentsPage;
 }

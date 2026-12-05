@@ -33,7 +33,8 @@ export const RULE_TONE: Record<StrategyRuleKind, BadgeTone> = {
   exit: "neutral",
 };
 
-/** Text colour for a value that rose or fell. */
-export function directionText(value: number): string {
+/** Text colour for a value that rose or fell; muted when it is not known. */
+export function directionText(value: number | null): string {
+  if (value === null) return "text-muted-foreground";
   return value >= 0 ? "text-up" : "text-down";
 }

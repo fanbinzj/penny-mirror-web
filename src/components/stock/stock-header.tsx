@@ -2,10 +2,11 @@ import { useTranslations } from "next-intl";
 import { STAGE_TONE } from "@/components/market/tones";
 import { Badge } from "@/components/ui/badge";
 import { Link } from "@/i18n/navigation";
-import type { StockDetail } from "@/lib/api/types";
+import type { CorporateAction, StockDetail } from "@/lib/api/types";
 import { formatMonthDay, formatPrice, formatSignedPercent, formatSignedPrice } from "@/lib/format";
+import { formatAsOf } from "@/lib/market/boards-clock";
 import { addDays } from "@/lib/market/calendar";
-import { formatEtClock } from "@/lib/market/session";
+import { formatEtTime } from "@/lib/market/session";
 import { cn } from "@/lib/utils";
 import { StockActions } from "./stock-actions";
 
@@ -14,28 +15,50 @@ const RECENT_SPLIT_DAYS = 90;
 /** Floats below this are flagged 超低流通盘. */
 const LOW_FLOAT = 5_000_000;
 
-/** Breadcrumb, who the company is, its risk tags, and the delayed price. */
+type SplitAction = Extract<CorporateAction, { sharesBefore: number }>;
+
+/** Breadcrumb, who the company is, its risk tags, and the delayed price (or, from the API, the latest close). */
 export function StockHeader({ detail }: { detail: StockDetail }) {
   const t = useTranslations("Stock");
   const nav = useTranslations("Nav");
   const stages = useTranslations("Movers.stages");
   const { profile, quote, ignition, corporateActions, formerSymbols, dilution, tradeDate } = detail;
-  const rising = quote.change >= 0;
 
+  // A recent or announced reverse split.
   const split = corporateActions.find(
-    (action) => action.kind === "reverseSplit" && action.date >= addDays(tradeDate, -RECENT_SPLIT_DAYS),
+    (action): action is SplitAction => action.kind === "reverseSplit" && action.date >= addDays(tradeDate, -RECENT_SPLIT_DAYS),
   );
   const tags = [
-    ignition && { key: "ignition", tone: STAGE_TONE.continuing, text: t("tags.ignition", { time: ignition.time, stage: stages(ignition.stage) }) },
-    split && { key: "split", tone: "warn" as const, text: t("tags.reverseSplit", { ratio: split.ratio ?? 0, date: formatMonthDay(split.date) }) },
+    ignition && {
+      key: "ignition",
+      tone: STAGE_TONE.continuing,
+      text: ignition.stage
+        ? t("tags.ignition", { time: formatEtTime(ignition.at), stage: stages(ignition.stage) })
+        : t("tags.ignitionAt", { time: formatEtTime(ignition.at) }),
+    },
+    split && {
+      key: "split",
+      tone: "warn" as const,
+      text: t("tags.reverseSplit", { before: split.sharesBefore, after: split.sharesAfter, date: formatMonthDay(split.date) }),
+    },
     formerSymbols[0] && { key: "former", tone: "neutral" as const, text: t("tags.formerSymbol", { symbol: formerSymbols[0] }) },
-    profile.float < LOW_FLOAT && { key: "float", tone: "info" as const, text: t("tags.lowFloat") },
+    profile.float !== null && profile.float < LOW_FLOAT && { key: "float", tone: "info" as const, text: t("tags.lowFloat") },
     // A risk, not a price move: warn, so it never turns green for readers who use red for up.
-    dilution.atm.active && { key: "atm", tone: "warn" as const, text: t("tags.atm") },
+    dilution?.atm.active && { key: "atm", tone: "warn" as const, text: t("tags.atm") },
   ].filter(Boolean) as { key: string; tone: "up" | "warn" | "neutral" | "info"; text: string }[];
 
-  const extended = quote.extended;
-  const clock = t("clock", { time: formatEtClock(new Date(quote.asOf)) });
+  const extended = quote?.extended;
+  const move = quote
+    ? [
+        quote.change !== null ? formatSignedPrice(quote.change, quote.price) : null,
+        quote.changePct !== null ? `(${formatSignedPercent(quote.changePct)})` : null,
+      ]
+        .filter(Boolean)
+        .join(" ")
+    : "";
+  const rising = (quote?.changePct ?? quote?.change ?? 0) >= 0;
+  // When the data was generated stands in for now: whether the quote is today's decides how its time reads.
+  const clock = quote ? t("clock", { time: formatAsOf(quote.asOf, new Date(detail.generatedAt)), source: detail.source }) : null;
 
   return (
     <div>
@@ -77,25 +100,32 @@ export function StockHeader({ detail }: { detail: StockDetail }) {
           </div>
         </div>
 
-        <div className="flex flex-col items-end gap-1">
-          <div className="flex items-baseline gap-3">
-            <span className="text-4xl font-bold">{formatPrice(quote.price)}</span>
-            <span className={cn("text-lg font-semibold", rising ? "text-up" : "text-down")}>
-              {`${formatSignedPrice(quote.change, quote.price)} (${formatSignedPercent(quote.changePct)})`}
+        {quote ? (
+          <div className="flex flex-col items-end gap-1">
+            <div className="flex items-baseline gap-3">
+              <span className="text-4xl font-bold">{formatPrice(quote.price)}</span>
+              {move ? <span className={cn("text-lg font-semibold", rising ? "text-up" : "text-down")}>{move}</span> : null}
+            </div>
+            <span className="text-right text-[13px] text-muted-foreground">
+              {quote.priceKind !== "regular" ? `${t(`priceKind.${quote.priceKind}`)} · ` : null}
+              {extended ? (
+                <>
+                  {`${t(`extendedSession.${extended.session}`)} ${formatPrice(extended.price)}`}
+                  {extended.changePct !== null ? (
+                    <>
+                      {" "}
+                      <span className={extended.changePct >= 0 ? "text-up" : "text-down"}>{formatSignedPercent(extended.changePct)}</span>
+                    </>
+                  ) : null}
+                  {" · "}
+                </>
+              ) : null}
+              {clock}
             </span>
           </div>
-          <span className="text-right text-[13px] text-muted-foreground">
-            {quote.priceKind !== "regular" ? `${t(`priceKind.${quote.priceKind}`)} · ` : null}
-            {extended ? (
-              <>
-                {`${t(`extendedSession.${extended.session}`)} ${formatPrice(extended.price)} `}
-                <span className={extended.changePct >= 0 ? "text-up" : "text-down"}>{formatSignedPercent(extended.changePct)}</span>
-                {" · "}
-              </>
-            ) : null}
-            {clock}
-          </span>
-        </div>
+        ) : (
+          <span className="text-[13px] text-muted-foreground">{t("noQuote")}</span>
+        )}
 
         <StockActions symbol={profile.symbol} title={`${profile.symbol} ${profile.name}`} />
       </div>

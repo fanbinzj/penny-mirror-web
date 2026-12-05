@@ -1,7 +1,8 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mockMoversDay } from "@/lib/api/mock/movers";
+import { mockMoversDates, mockMoversDay } from "@/lib/api/mock/movers";
+import type { MoversDay } from "@/lib/api/types";
 import { renderWithProviders } from "@/test/render";
 import { MoversBoard } from "./movers-board";
 
@@ -19,14 +20,20 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** Renders the page as a reader would see it at the given instant, with `search` in the URL. */
-function renderAt(iso: string, { search = "", locale = "zh" }: { search?: string; locale?: "zh" | "en" } = {}) {
+/**
+ * Renders the page as a reader would see it at the given instant, with `search` in the URL: the latest
+ * sample day unless `day` is given, and the sample's trading days unless `dates` are.
+ */
+function renderAt(
+  iso: string,
+  { search = "", locale = "zh", day, dates }: { search?: string; locale?: "zh" | "en"; day?: MoversDay; dates?: string[] } = {},
+) {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(iso));
   window.history.replaceState(null, "", `/movers${search}`);
-  const day = mockMoversDay(locale, new Date())!;
-  renderWithProviders(<MoversBoard initialDay={day} renderedAt={day.generatedAt} />, { locale });
-  return day;
+  const initialDay = day ?? mockMoversDay(locale, new Date())!;
+  renderWithProviders(<MoversBoard initialDay={initialDay} dates={dates ?? mockMoversDates(new Date())} renderedAt={initialDay.generatedAt} />, { locale });
+  return initialDay;
 }
 
 const tab = (name: RegExp) => screen.getByRole("tab", { name });
@@ -88,7 +95,7 @@ describe("MoversBoard", () => {
     for (const row of bodyRows()) expect(within(row).getByText("延续")).toBeInTheDocument();
 
     await user.selectOptions(screen.getByRole("combobox", { name: "价格" }), "under1");
-    const cheap = continuing.filter((row) => row.price < 1);
+    const cheap = continuing.filter((row) => row.price !== null && row.price < 1);
     expect(screen.getByText(`共 ${cheap.length} 只`)).toBeInTheDocument();
     expect(window.location.search).toBe("?price=under1&stage=continuing");
 
@@ -107,7 +114,7 @@ describe("MoversBoard", () => {
   it("sorts by a column, largest first, then smallest first", async () => {
     const user = userEvent.setup();
     const day = renderAt(TUESDAY_MORNING);
-    const prices = day.boards.regular.rows.map((row) => row.price);
+    const prices = day.boards.regular.rows.flatMap((row) => (row.price === null ? [] : [row.price]));
     await user.click(screen.getByRole("button", { name: "按价格排序" }));
     expect(window.location.search).toBe("?sort=price.desc");
     expect(header("按价格排序")).toHaveAttribute("aria-sort", "descending");
@@ -145,8 +152,12 @@ describe("MoversBoard", () => {
     const fetchMock = vi.fn(async () => Response.json(earlier));
     vi.stubGlobal("fetch", fetchMock);
 
-    const picker = screen.getByLabelText("交易日");
+    const picker = screen.getByRole("combobox", { name: "交易日" });
     expect(picker).toHaveValue("2026-12-01");
+    // Only days that have boards are offered.
+    const offered = within(picker).getAllByRole<HTMLOptionElement>("option").map((option) => option.value);
+    expect(offered).toEqual(mockMoversDates(new Date()));
+    expect(offered).not.toContain("2026-11-26");
     fireEvent.change(picker, { target: { value: "2026-11-20" } });
     await waitFor(() => expect(screen.getByText("2026-11-20 的最终榜 · 示例数据")).toBeInTheDocument());
     expect(fetchMock).toHaveBeenCalledWith("/api/movers/day?locale=zh&date=2026-11-20");
@@ -182,6 +193,27 @@ describe("MoversBoard", () => {
     expect(lines[0]).toBe("#,代码,公司,价格 ($),涨幅 (%),最高涨幅 (%),量比,成交量,成交额 ($),流通盘,点火类型,点火时间,点火次数,分数,发现,阶段,标记,新闻");
     expect(lines[1]).toBe("2,ZNTQ,Zentiq Systems,0.83,53.1,666.2,112.5,171000000,142000000,3100000,跳空,04:00,1,3,09:31:03,开盘跳空,,Zentiq 宣布与国防承包商签署无人机芯片合作备忘录");
     expect(lines.slice(1).every((line) => line.includes("开盘跳空"))).toBe(true);
+  });
+
+  it("shows the API's latest day as final boards while the market is open, without the sample note", () => {
+    const monday: MoversDay = { ...mockMoversDay("zh", new Date(TUESDAY_MORNING), "2026-11-30")!, source: "api" };
+    renderAt(TUESDAY_MORNING, { day: monday, dates: ["2026-11-30", "2026-11-27"] });
+    expect(screen.getByText(/^美东 10:42 · (本地 \d\d:\d\d · )?11\/30 最终榜$/)).toBeInTheDocument();
+    for (const name of [/盘前/, /盘中/, /盘后/]) expect(within(tab(name)).getByText("已结束")).toBeInTheDocument();
+    const picker = screen.getByRole("combobox", { name: "交易日" });
+    expect(picker).toHaveValue("2026-11-30");
+    expect(within(picker).getAllByRole("option").map((option) => option.textContent)).toEqual(["2026-11-30", "2026-11-27"]);
+  });
+
+  it("opens on a board that has movers when the usual one is empty, and says when a board has none", async () => {
+    const user = userEvent.setup();
+    const sample = mockMoversDay("zh", new Date(TUESDAY_MORNING), "2026-11-30")!;
+    // A day like the API's first ones, with no after-hours board.
+    const day: MoversDay = { ...sample, source: "api", boards: { ...sample.boards, post: { ...sample.boards.post, total: 0, ignited: 0, rows: [] } } };
+    renderAt("2026-12-01T03:00:00Z", { day, dates: ["2026-11-30"] }); // Monday 22:00 ET, closed
+    expect(tab(/盘中/)).toHaveAttribute("aria-selected", "true");
+    await user.click(tab(/盘后/));
+    expect(screen.getByText("这个时段没有上榜的股票。")).toBeInTheDocument();
   });
 
   it("speaks English", () => {

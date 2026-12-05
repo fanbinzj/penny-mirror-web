@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { equityCurveGeometry, pricePathGeometry, sparklinePoints } from "./charts";
+import { barAt, chartSeconds, equityCurveGeometry, pricePathGeometry, sparklinePoints } from "./charts";
 
 describe("sparklinePoints", () => {
   it("spreads values across the box with 2px clear at top and bottom", () => {
@@ -37,5 +37,22 @@ describe("equityCurveGeometry", () => {
     const { points, baselineY } = equityCurveGeometry([-10, 100]);
     expect(baselineY).toBe(78.9);
     expect(points).toBe("0.0,86.0 400.0,8.0");
+  });
+});
+
+describe("chartSeconds", () => {
+  it("stores the New York wall clock as if it were UTC", () => {
+    expect(new Date(chartSeconds({ time: "2026-12-03T09:31:00-05:00" }) * 1000).toISOString()).toBe("2026-12-03T09:31:00.000Z");
+    expect(new Date(chartSeconds({ time: "2026-07-01T13:30:00Z" }) * 1000).toISOString()).toBe("2026-07-01T09:30:00.000Z");
+    expect(new Date(chartSeconds({ date: "2026-12-03" }) * 1000).toISOString()).toBe("2026-12-03T00:00:00.000Z");
+  });
+});
+
+describe("barAt", () => {
+  it("finds the bar an instant falls in", () => {
+    expect(barAt([0, 300, 600], 420)).toBe(300);
+    expect(barAt([0, 300, 600], 600)).toBe(600);
+    expect(barAt([300, 600], 100)).toBe(300);
+    expect(barAt([], 100)).toBeNull();
   });
 });

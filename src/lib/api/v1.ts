@@ -1,0 +1,225 @@
+/**
+ * The website API, version 1: the JSON that penny_mirror_backend sends, as specified in its
+ * docs/api.md (confirmed by the user on 2026-12-05). That document owns these shapes; change this
+ * file only after it changes, and only to follow it. Section numbers below refer to that document.
+ *
+ * Conventions (§2): field names are camelCase; prices are USD as stored (the site rounds them for
+ * display); percentages are percent (12.5 is +12.5%); volumes are shares and turnover is dollars.
+ * A field the database has no value for is null rather than missing.
+ */
+import type { TradingSession } from "@/lib/market/session";
+
+/** An instant: ISO 8601 with New York's offset, "2026-12-03T09:31:05-05:00". The site converts it to clock readings itself. */
+export type IsoInstant = string;
+
+/** A trading day: its date in New York, "2026-12-03". */
+export type TradeDate = string;
+
+/** The body of every 400, 404 and 5xx answer. */
+export interface ApiError {
+  error: string;
+}
+
+// ── Movers (§4) ─────────────────────────────────────────────────────────────
+
+/** How the board classifies a mover's momentum. Version 1 always sends null: the rules are not settled yet. */
+export type MoverStage = "gapOpen" | "continuing" | "platform" | "weakening" | "secondWave" | "notIgnited";
+
+/** What set a move off: a news item, a breakout above a prior high, or a gap at the open. Version 1 always sends null. */
+export type IgnitionKind = "news" | "breakout" | "gap";
+
+/** Warning marks: broke below a key level, gapped, or trading dried up. Version 1 always sends null. */
+export type MoverMark = "brokeDown" | "gapped" | "lowActivity";
+
+/** GET /api/v1/movers/dates (§4.1): the trading days that have boards, newest first. */
+export interface MoversDatesResponse {
+  dates: TradeDate[];
+}
+
+/** GET /api/v1/movers?date=YYYY-MM-DD (§4.2): a trading day's three boards; without `date`, the latest day's. 404 for a day without boards. */
+export interface MoversResponse {
+  tradeDate: TradeDate;
+  /** Where the day's data ends: the end of after-hours trading, 20:00 (17:00 on early-close days). */
+  asOf: IsoInstant;
+  boards: Record<TradingSession, MoverBoard>;
+}
+
+export interface MoverBoard {
+  session: TradingSession;
+  /** Stocks on the board, and how many of them ignited in this session. */
+  total: number;
+  ignited: number;
+  /** Every stock on the board, by changePct from high to low; rows whose change cannot be worked out come last. */
+  rows: MoverRow[];
+}
+
+export interface MoverRow {
+  /** From 1. */
+  rank: number;
+  /** As the site writes it: "BRK.B". */
+  symbol: string;
+  name: string;
+  /** The session's last price: the last pre-market minute, the official close, or the after-hours close. Null until the minute bars arrive. */
+  price: number | null;
+  /** What changePct is measured against: the previous close for pre-market and regular, the day's close for after-hours. */
+  previousClose: number | null;
+  /** Percent, price ÷ previousClose − 1. */
+  changePct: number | null;
+  /** The session's high versus previousClose, percent. */
+  highPct: number | null;
+  /** Shares traded in the session. */
+  volume: number | null;
+  /** Dollars traded in the session; null until the minute bars arrive. */
+  turnover: number | null;
+  /** The session's volume ÷ the average of the same session over the previous 30 trading days; null with fewer than 10 days. */
+  relativeVolume: number | null;
+  /** When the stock first made the board in this session. */
+  foundAt: IsoInstant;
+  /** The session's confirmed ignition: when the first surge started and how many were confirmed. Null if it never ignited. */
+  ignition: { at: IsoInstant; count: number; kind: IgnitionKind | null } | null;
+  /** The session cut into 24 slices, each slice's last price, oldest first; empty until the minute bars arrive. */
+  trend: number[];
+  stage: MoverStage | null;
+  mark: MoverMark | null;
+  /** Shares available to trade. The database has no float yet: always null in version 1. */
+  float: number | null;
+  /** The headline behind the move, and how bullish it scores. Null until news reaches the database (penny_mirror_db #10). */
+  news: string | null;
+  newsScore: number | null;
+}
+
+// ── Stocks (§5) ─────────────────────────────────────────────────────────────
+
+export type SecurityType = "COMMON" | "ADR" | "ETF" | "PREFERRED" | "WARRANT" | "UNIT" | "RIGHT" | "NOTE" | "OTHER";
+
+/**
+ * How much of the listing date is known (the database guide's display rules): the first trading day,
+ * only the year, only that it was not later than the date, or nothing (the date is a placeholder).
+ */
+export type ListingPrecision = "day" | "year" | "notLaterThan" | "unknown";
+
+/**
+ * GET /api/v1/stocks/{symbol} (§5.1). Found by current symbol, then delisted symbol, then former
+ * symbol; when a former symbol matched, `symbol` is the current one. 404 when nothing matches.
+ */
+export interface StockResponse {
+  symbol: string;
+  name: string;
+  type: SecurityType;
+  exchange: string;
+  /** "NASDAQ GS", "NASDAQ GM" or "NASDAQ CM" for Nasdaq stocks; otherwise the exchange. */
+  listing: string;
+  /** English, as the database has them. */
+  sector: string | null;
+  industry: string | null;
+  country: string | null;
+  listedOn: { date: TradeDate; precision: ListingPrecision };
+  delistedOn: TradeDate | null;
+  /** The latest close's market cap. */
+  marketCap: number | null;
+  marketCapAsOf: TradeDate | null;
+  /** Estimated: market cap ÷ price, from the latest screener snapshot. */
+  sharesOutstanding: number | null;
+  /** Average Nasdaq volume over the last 30 trading days; null with fewer than 10. */
+  avgVolume30d: number | null;
+  /** Split-adjusted low and high over the last 52 weeks; `since` is the earliest day used (daily bars start on 2026-10-12). */
+  week52: { low: number; high: number; since: TradeDate } | null;
+  /** Not in the database yet: always null in version 1. */
+  float: number | null;
+  shortInterestPct: number | null;
+  institutionalPct: number | null;
+  /** The latest trading day's numbers; null for a stock that has never been in the penny universe. */
+  quote: StockQuote | null;
+  /** The latest day's first confirmed ignition, in any session. */
+  ignition: StockIgnition | null;
+  /** Symbols used before, newest first. */
+  formerSymbols: string[];
+  /** Splits, reverse splits, symbol changes and renames, newest first; announced splits that are not effective yet have future dates. */
+  corporateActions: CorporateAction[];
+}
+
+/** The latest trading day, after the close (version 1 has no intraday prices). Prices are split-adjusted. */
+export interface StockQuote {
+  tradeDate: TradeDate;
+  /** The close. */
+  price: number;
+  previousClose: number | null;
+  change: number | null;
+  changePct: number | null;
+  /** Regular session (09:30–16:00); null on a day without trades. */
+  open: number | null;
+  high: number | null;
+  low: number | null;
+  /** Nasdaq's whole-day volume, extended hours included; null until Nasdaq publishes it. */
+  volume: number | null;
+  /** Volume × the day's average price from minute bars; null without minute bars. */
+  turnover: number | null;
+  /** Volume ÷ the previous 30 trading days' average. */
+  relativeVolume: number | null;
+  preMarket: { high: number | null; low: number | null; volume: number | null } | null;
+  /** Null when nothing traded after hours. */
+  afterHours: { price: number; changePct: number | null; high: number | null; low: number | null; volume: number | null } | null;
+  asOf: IsoInstant;
+}
+
+export interface StockIgnition {
+  session: TradingSession;
+  at: IsoInstant;
+  count: number;
+}
+
+/** One corporate action. Prices around a split are the ones actually traded then, not split-adjusted. */
+export type CorporateAction =
+  | {
+      date: TradeDate;
+      kind: "reverseSplit" | "split";
+      /** How many shares became how many: a 1-for-20 reverse split is 20 → 1. */
+      sharesBefore: number;
+      sharesAfter: number;
+      /** The last close before the split and the open on its first day; null until then. */
+      closeBefore: number | null;
+      openAfter: number | null;
+      /** The 30th trading day's close after the split versus the first day's close, percent; null until 30 days have passed. */
+      after30dPct: number | null;
+    }
+  | { date: TradeDate; kind: "symbolChange"; fromSymbol: string; toSymbol: string }
+  | { date: TradeDate; kind: "rename"; fromName: string; toName: string };
+
+export const STOCK_RANGES = ["1d", "5d", "1m", "6m", "1y", "all"] as const;
+export type StockRange = (typeof STOCK_RANGES)[number];
+
+/** A 1d or 5d point: every 5 or 30 minutes, from minute bars. */
+export interface IntradayPoint {
+  time: IsoInstant;
+  price: number;
+  volume: number;
+}
+
+/** A daily point: the close and the day's volume. */
+export interface DailyPoint {
+  date: TradeDate;
+  price: number;
+  volume: number;
+}
+
+/**
+ * GET /api/v1/stocks/{symbol}/chart?range=1d|5d|1m|6m|1y|all (§5.2). Split-adjusted, continuous prices.
+ * Minute bars exist only for stocks and days the board watched; without them `points` is empty.
+ */
+export type StockChartResponse =
+  | {
+      range: "1d" | "5d";
+      intraday: true;
+      /** The 1d chart's reference line; null for 5d. */
+      previousClose: number | null;
+      points: IntradayPoint[];
+      /** The 1d chart's ignition; null for 5d. */
+      ignition: { at: IsoInstant } | null;
+    }
+  | {
+      range: "1m" | "6m" | "1y" | "all";
+      intraday: false;
+      previousClose: null;
+      points: DailyPoint[];
+      ignition: null;
+    };

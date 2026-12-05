@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { TRADING_SESSIONS } from "@/lib/market/session";
-import { findOnLatestBoards, mockMoversDay, mockMoversSnapshot } from "./movers";
+import { findOnLatestBoards, mockMoversDates, mockMoversDay, mockMoversSnapshot, type SampleRow } from "./movers";
 
 const TUESDAY_MORNING = new Date("2026-12-01T15:42:00Z"); // 10:42 ET
 
@@ -10,13 +10,15 @@ describe("mockMoversDay", () => {
     expect(day.tradeDate).toBe("2026-12-01");
     for (const session of TRADING_SESSIONS) {
       const board = day.boards[session];
-      expect(board.rows).toHaveLength(board.total);
-      expect(board.rows.filter((row) => row.ignition)).toHaveLength(board.ignited);
-      expect(board.rows.map((row) => row.rank)).toEqual(board.rows.map((_, i) => i + 1));
-      const changes = board.rows.map((row) => row.changePct);
+      // The sample has every number the API may leave out.
+      const rows = board.rows as SampleRow[];
+      expect(rows).toHaveLength(board.total);
+      expect(rows.filter((row) => row.ignition)).toHaveLength(board.ignited);
+      expect(rows.map((row) => row.rank)).toEqual(rows.map((_, i) => i + 1));
+      const changes = rows.map((row) => row.changePct);
       expect([...changes].sort((a, b) => b - a)).toEqual(changes);
-      expect(new Set(board.rows.map((row) => row.symbol)).size).toBe(board.total);
-      for (const row of board.rows) {
+      expect(new Set(rows.map((row) => row.symbol)).size).toBe(board.total);
+      for (const row of rows) {
         expect(row.highPct).toBeGreaterThanOrEqual(row.changePct);
         expect(row.trend.at(-1)).toBeCloseTo(row.price, 1);
       }
@@ -45,7 +47,7 @@ describe("mockMoversDay", () => {
     const a = mockMoversDay("en", TUESDAY_MORNING, "2026-11-20")!;
     const b = mockMoversDay("en", TUESDAY_MORNING, "2026-11-20")!;
     expect(a).toEqual(b);
-    expect(a.asOf).toBe("2026-11-21T01:00:00.000Z"); // 20:00 ET
+    expect(a.asOf).toBe("2026-11-20T20:00:00-05:00");
     expect(mockMoversDay("en", TUESDAY_MORNING, "2026-11-26")).toBeNull(); // Thanksgiving
     expect(mockMoversDay("en", TUESDAY_MORNING, "2026-12-02")).toBeNull(); // tomorrow
     expect(mockMoversDay("en", TUESDAY_MORNING, "2024-12-02")).toBeNull(); // too long ago
@@ -56,9 +58,10 @@ describe("mockMoversDay", () => {
 describe("mockMoversSnapshot", () => {
   it("is the top ten of each board", () => {
     const snapshot = mockMoversSnapshot("zh", TUESDAY_MORNING);
-    expect(snapshot.boards.regular.rows).toHaveLength(10);
+    const day = mockMoversDay("zh", TUESDAY_MORNING)!;
+    expect(snapshot).toMatchObject({ source: "sample", tradeDate: "2026-12-01", asOf: day.asOf });
+    expect(snapshot.boards.regular.rows).toEqual(day.boards.regular.rows.slice(0, 10));
     expect(snapshot.boards.regular.total).toBe(79);
-    expect(snapshot.boards.regular.rows[0]).not.toHaveProperty("trend");
   });
 });
 
@@ -66,5 +69,16 @@ describe("findOnLatestBoards", () => {
   it("finds a ticker on each board it is on", () => {
     expect(Object.keys(findOnLatestBoards("KRVX", "zh", TUESDAY_MORNING)).sort()).toEqual(["post", "pre", "regular"]);
     expect(findOnLatestBoards("ZZZZ", "zh", TUESDAY_MORNING)).toEqual({});
+  });
+});
+
+describe("mockMoversDates", () => {
+  it("lists the trading days of the past year, newest first", () => {
+    const dates = mockMoversDates(TUESDAY_MORNING);
+    expect(dates.slice(0, 3)).toEqual(["2026-12-01", "2026-11-30", "2026-11-27"]);
+    expect(dates).toContain("2026-11-20");
+    expect(dates).not.toContain("2026-11-26"); // Thanksgiving
+    expect(dates).toEqual([...dates].sort().reverse());
+    for (const date of dates) expect(mockMoversDay("zh", TUESDAY_MORNING, date)).not.toBeNull();
   });
 });

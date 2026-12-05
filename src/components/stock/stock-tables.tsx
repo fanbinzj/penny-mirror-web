@@ -1,7 +1,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
 import type { CorporateAction, StockEarnings } from "@/lib/api/types";
-import { formatCompactUsd, formatMonthDay, formatPrice, formatSignedCompactUsd, formatSignedPercent } from "@/lib/format";
+import { formatCompactUsd, formatMonthDay, formatOptional, formatPrice, formatSignedCompactUsd, formatSignedPercent } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 /** Cash for fewer months than this is flagged. */
@@ -10,10 +10,23 @@ const SHORT_RUNWAY_MONTHS = 5;
 const th = "px-2 py-2 text-left text-xs font-medium text-muted-foreground first:pl-0 last:pr-0";
 const td = "border-t border-border px-2 py-3 first:pl-0 last:pr-0";
 
-/** 合股与改名: reverse splits and renames, and how the stock did in the 30 days after a split. */
-export function CorporateActionsTable({ actions }: { actions: CorporateAction[] }) {
+const ACTION_TONE = { reverseSplit: "warn", split: "info", symbolChange: "neutral", rename: "neutral" } as const;
+
+/** 合股与改名: splits, reverse splits, new symbols and names, newest first, with how the stock did in the 30 days after a split. */
+export function CorporateActionsTable({ actions, tradeDate }: { actions: CorporateAction[]; tradeDate: string }) {
   const t = useTranslations("Stock.splits");
   if (actions.length === 0) return <p className="text-muted-foreground">{t("empty")}</p>;
+  const label = (action: CorporateAction) => {
+    switch (action.kind) {
+      case "reverseSplit":
+      case "split":
+        return t(action.kind, { before: action.sharesBefore, after: action.sharesAfter });
+      case "symbolChange":
+        return t("symbolChange", { from: action.fromSymbol, to: action.toSymbol });
+      case "rename":
+        return t("rename", { from: action.fromName, to: action.toName });
+    }
+  };
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[560px] border-collapse">
@@ -27,29 +40,36 @@ export function CorporateActionsTable({ actions }: { actions: CorporateAction[] 
           </tr>
         </thead>
         <tbody>
-          {actions.map((action) => (
-            <tr key={`${action.date}-${action.kind}`}>
-              <td className={td}>{action.date}</td>
-              <td className={td}>
-                <Badge variant={action.kind === "reverseSplit" ? "warn" : "neutral"} size="tag" className="font-medium">
-                  {action.kind === "reverseSplit"
-                    ? t("reverseSplit", { ratio: action.ratio ?? 0 })
-                    : t("rename", { from: action.fromSymbol ?? "", to: action.toSymbol ?? "" })}
-                </Badge>
-              </td>
-              <td className={cn(td, "text-right")}>{action.closeBefore === null ? "—" : formatPrice(action.closeBefore)}</td>
-              <td className={cn(td, "text-right")}>{action.openAfter === null ? "—" : formatPrice(action.openAfter)}</td>
-              <td
-                className={cn(
-                  td,
-                  "text-right font-semibold",
-                  action.after30dPct === null ? "text-muted-foreground" : action.after30dPct >= 0 ? "text-up" : "text-down",
-                )}
-              >
-                {action.after30dPct === null ? "—" : formatSignedPercent(action.after30dPct)}
-              </td>
-            </tr>
-          ))}
+          {actions.map((action, index) => {
+            // Prices only mean something around a split.
+            const split = action.kind === "reverseSplit" || action.kind === "split" ? action : null;
+            const after30dPct = split?.after30dPct ?? null;
+            return (
+              <tr key={`${action.date}-${action.kind}-${index}`}>
+                <td className={td}>{action.date}</td>
+                <td className={td}>
+                  <span className="inline-flex flex-wrap items-center gap-1.5">
+                    <Badge variant={ACTION_TONE[action.kind]} size="tag" className="font-medium">
+                      {label(action)}
+                    </Badge>
+                    {/* Announced splits are listed before they take effect. */}
+                    {action.date > tradeDate ? <span className="text-xs text-muted-foreground">{t("upcoming")}</span> : null}
+                  </span>
+                </td>
+                <td className={cn(td, "text-right")}>{formatOptional(split?.closeBefore, formatPrice)}</td>
+                <td className={cn(td, "text-right")}>{formatOptional(split?.openAfter, formatPrice)}</td>
+                <td
+                  className={cn(
+                    td,
+                    "text-right font-semibold",
+                    after30dPct === null ? "text-muted-foreground" : after30dPct >= 0 ? "text-up" : "text-down",
+                  )}
+                >
+                  {formatOptional(after30dPct, formatSignedPercent)}
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>

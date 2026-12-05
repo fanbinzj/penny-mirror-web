@@ -2,25 +2,49 @@ import { useLocale, useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
 import { Link } from "@/i18n/navigation";
 import type { StockDilution, StockPeer, StockProfile } from "@/lib/api/types";
-import { formatCompactNumber, formatCompactUsd, formatMonthDay, formatPercent, formatPrice, formatSignedPercent } from "@/lib/format";
+import {
+  formatCompactNumber,
+  formatCompactUsd,
+  formatMonthDay,
+  formatOptional,
+  formatPercent,
+  formatPrice,
+  formatSignedPercent,
+  NO_VALUE,
+} from "@/lib/format";
+import { addDays } from "@/lib/market/calendar";
 import { cn } from "@/lib/utils";
 
-/** 关键数据, with where the price sits in its (split-adjusted) 52-week range. */
-export function KeyStats({ profile, price }: { profile: StockProfile; price: number }) {
+/** A 52-week range that starts later than this many days back covers less than a year. */
+const FULL_YEAR_DAYS = 51 * 7;
+
+/**
+ * 关键数据, with where the price sits in its (split-adjusted) 52-week range; "—" for what the data
+ * does not have. The range says where it starts when it covers less than a year.
+ */
+export function KeyStats({ profile, price, tradeDate }: { profile: StockProfile; price: number | null; tradeDate: string }) {
   const t = useTranslations("Stock.keyStats");
   const locale = useLocale();
+  const shares = (value: number) => formatCompactNumber(value, locale);
   const rows: [string, string][] = [
-    [t("marketCap"), formatCompactUsd(profile.marketCap, locale)],
-    [t("float"), formatCompactNumber(profile.float, locale)],
-    [t("sharesOutstanding"), formatCompactNumber(profile.sharesOutstanding, locale)],
-    [t("shortInterest"), formatPercent(profile.shortInterestPct, 1)],
-    [t("institutional"), formatPercent(profile.institutionalPct, 1)],
-    [t("avgVolume"), formatCompactNumber(profile.avgVolume30d, locale)],
-    [t("sector"), profile.sector],
+    [t("marketCap"), formatOptional(profile.marketCap, (value) => formatCompactUsd(value, locale))],
+    [t("float"), formatOptional(profile.float, shares)],
+    [t("sharesOutstanding"), formatOptional(profile.sharesOutstanding, shares)],
+    [t("shortInterest"), formatOptional(profile.shortInterestPct, (value) => formatPercent(value, 1))],
+    [t("institutional"), formatOptional(profile.institutionalPct, (value) => formatPercent(value, 1))],
+    [t("avgVolume"), formatOptional(profile.avgVolume30d, shares)],
+    [t("sector"), profile.sector ?? NO_VALUE],
     [t("listing"), profile.listing],
   ];
-  const { low, high } = profile.week52;
-  const position = high > low ? Math.min(100, Math.max(0, ((price - low) / (high - low)) * 100)) : 50;
+  const week52 = profile.week52;
+  const position =
+    week52 && price !== null
+      ? week52.high > week52.low
+        ? Math.min(100, Math.max(0, ((price - week52.low) / (week52.high - week52.low)) * 100))
+        : 50
+      : null;
+  // A full year starts about 52 weeks back, give or take the weekend or holiday it starts after.
+  const partial = week52 !== null && week52.since > addDays(tradeDate, -FULL_YEAR_DAYS);
 
   return (
     <section aria-labelledby="key-stats-heading">
@@ -35,20 +59,26 @@ export function KeyStats({ profile, price }: { profile: StockProfile; price: num
           </div>
         ))}
       </dl>
-      <div className="pt-3">
-        <div className="flex justify-between text-xs text-muted-foreground">
-          <span>{t("week52Low", { price: formatPrice(low) })}</span>
-          <span>{t("week52High", { price: formatPrice(high) })}</span>
+      {week52 ? (
+        <div className="pt-3">
+          <div className="flex justify-between text-xs text-muted-foreground">
+            <span>{t("week52Low", { price: formatPrice(week52.low) })}</span>
+            <span>{t("week52High", { price: formatPrice(week52.high) })}</span>
+          </div>
+          {position !== null ? (
+            <div
+              role="img"
+              aria-label={t("week52Position", { pct: formatPercent(position) })}
+              className="relative mt-2 h-1 rounded-full bg-border"
+            >
+              <span className="absolute -top-1 h-3 w-1 -translate-x-1/2 rounded-full bg-foreground" style={{ left: `${position}%` }} />
+            </div>
+          ) : null}
+          <span className="mt-1.5 block text-[11px] text-muted-foreground">
+            {partial ? `${t("adjusted")} · ${t("since", { date: formatMonthDay(week52.since) })}` : t("adjusted")}
+          </span>
         </div>
-        <div
-          role="img"
-          aria-label={t("week52Position", { pct: formatPercent(position) })}
-          className="relative mt-2 h-1 rounded-full bg-border"
-        >
-          <span className="absolute -top-1 h-3 w-1 -translate-x-1/2 rounded-full bg-foreground" style={{ left: `${position}%` }} />
-        </div>
-        <span className="mt-1.5 block text-[11px] text-muted-foreground">{t("adjusted")}</span>
-      </div>
+      ) : null}
     </section>
   );
 }

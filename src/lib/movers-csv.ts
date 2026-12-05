@@ -1,5 +1,6 @@
-import type { IgnitionKind, MoverDetail, MoverMark, MoverStage } from "@/lib/api/types";
+import type { IgnitionKind, MoverMark, MoverRow, MoverStage } from "@/lib/api/types";
 import { toCsv } from "@/lib/csv";
+import { formatEtTime } from "@/lib/market/session";
 
 type ColumnKey = "rank" | "symbol" | "price" | "change" | "high" | "rvol" | "volume" | "turnover" | "float" | "score" | "found" | "stage";
 type CsvKey = "name" | "ignitionKind" | "ignitionTime" | "ignitionCount" | "mark" | "news";
@@ -12,8 +13,11 @@ export interface MoversCsvLabels {
   ignitionKind: (kind: IgnitionKind) => string;
 }
 
-/** A board as CSV: raw numbers (percentages as numbers, amounts in shares and dollars) so a spreadsheet can work with them. */
-export function moversCsv(rows: readonly MoverDetail[], labels: MoversCsvLabels): string {
+/**
+ * A board as CSV: raw numbers (percentages as numbers, amounts in shares and dollars) so a spreadsheet
+ * can work with them, and New York clock times. A value the data does not have is an empty cell.
+ */
+export function moversCsv(rows: readonly MoverRow[], labels: MoversCsvLabels): string {
   const header = [
     labels.column("rank"),
     labels.column("symbol"),
@@ -47,12 +51,12 @@ export function moversCsv(rows: readonly MoverDetail[], labels: MoversCsvLabels)
       row.volume,
       row.turnover,
       row.float,
-      row.ignition ? labels.ignitionKind(row.ignition.kind) : null,
-      row.ignition?.time ?? null,
+      row.ignition?.kind ? labels.ignitionKind(row.ignition.kind) : null,
+      row.ignition ? formatEtTime(row.ignition.at) : null,
       row.ignition?.count ?? 0,
       row.newsScore,
-      row.foundAt,
-      labels.stage(row.stage),
+      formatEtTime(row.foundAt, true),
+      row.stage ? labels.stage(row.stage) : null,
       row.mark ? labels.mark(row.mark) : null,
       row.news,
     ]),

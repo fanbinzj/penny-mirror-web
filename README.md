@@ -1,6 +1,6 @@
 # penny-mirror-web
 
-The 妖镜 (Penny Mirror) website: US small-cap movers, stock pages, up-or-down polls, replays and stats tools for Chinese-speaking retail investors. The data comes from the website API in [`penny_mirror_backend`](https://github.com/fanbinzj/penny_mirror_backend), specified in its [`docs/api.md`](https://github.com/fanbinzj/penny_mirror_backend/blob/develop/docs/api.md); until that API is running, the site runs on sample data.
+The 妖镜 (Penny Mirror) website: US small-cap movers, stock pages, up-or-down polls, replays and stats tools for Chinese-speaking retail investors. The data comes from the website API in [`penny_mirror_backend`](https://github.com/fanbinzj/penny_mirror_backend), specified in its [`docs/api.md`](https://github.com/fanbinzj/penny_mirror_backend/blob/develop/docs/api.md); until that API is running, the site runs on sample data (see [Data source](#data-source)).
 
 Stack: Next.js 16 (App Router, Cache Components) · React 19 · TypeScript · Tailwind CSS 4 · shadcn/ui (Base UI) · TanStack Table / Query · TradingView Lightweight Charts · next-intl · Vitest + Testing Library · Playwright.
 
@@ -14,6 +14,17 @@ npm run dev          # http://localhost:3000 (Chinese), http://localhost:3000/en
 ```
 
 In development, `?phase=pre|regular|post|closed` previews the movers boards (home page and movers page) in any market phase.
+
+## Data source
+
+The site reads the website API when `PENNY_API_URL` holds its origin, and runs on the sample data in `src/lib/api/mock` when it is unset:
+
+```sh
+PENNY_API_URL=http://localhost:8080 npm run build
+PENNY_API_URL=http://localhost:8080 npm start
+```
+
+Set it for the build as well as for `npm start`: the build prerenders pages (and picks the stock pages to build ahead of time) from it, and the server keeps refreshing them from it about once a minute. Only the site's server calls the API; the browser never does. Version 1 of the API has the movers boards of past trading days (the latest finished day stands in for live boards, shown as that day's final boards), stock profiles with the latest day's quote, corporate actions and charts. What it does not have yet stays sample data: on the stock page the poll and the discussion; on the home page the polls, replay, on this day, stats lab and AI strategy. Sections with no data at all (news, earnings, dilution radar, sector movers) are left off the stock page, and numbers the API sends as `null` show as "—".
 
 | Script | What it does |
 | --- | --- |
@@ -42,8 +53,8 @@ npm start            # or: npm start -- -p 8080
 | Route | What it is |
 | --- | --- |
 | `/` | Home: the three movers boards (top ten each, with headlines), polls, replay, on this day, stats lab, AI strategy |
-| `/movers` | The full 异动榜: every stock on a session's board, with filters (price, float, relative volume, stage), sorting, paging, CSV export and earlier trading days. The view lives in the URL (`?session=pre&stage=continuing&sort=price.desc&page=2&date=2026-11-30`) |
-| `/stock/KRVX` | A stock page: price and chart (1D–All), news and SEC filings, reverse splits and renames, earnings and cash runway, discussion, up-or-down poll, key data, dilution radar, sector movers |
+| `/movers` | The full 异动榜: every stock on a session's board, with filters (price, float, relative volume, stage), sorting, paging, CSV export and the earlier trading days that have boards. The view lives in the URL (`?session=pre&stage=continuing&sort=price.desc&page=2&date=2026-11-30`) |
+| `/stock/KRVX` | A stock page: price and chart (1D–All), news and SEC filings, splits, reverse splits, new symbols and names, earnings and cash runway, discussion, up-or-down poll, key data, dilution radar, sector movers. A former symbol redirects to the current one |
 
 English lives under `/en` (`/en/movers`, `/en/stock/KRVX`). Stock pages for the day's top movers are built ahead of time; any other ticker renders on its first visit and is cached after that.
 
@@ -58,7 +69,9 @@ src/components/home/         home page sections
 src/components/movers/       the movers page (board, full table, legend)
 src/components/stock/        the stock page (header, chart, news, tables, discussion, sidebar)
 src/components/ui/           shadcn/ui components, adjusted to the design (pill buttons, tag badges, segmented tabs)
-src/lib/api/                 data access: types (draft API contract), server readers, browser client, mock/
+src/lib/api/                 data access: v1.ts (the API's types, per docs/api.md), types.ts (what pages read),
+                             backend.ts (PENNY_API_URL, fetch), from-api.ts (API answers → page data),
+                             server readers (movers.ts, stock.ts, …), browser client, mock/
 src/lib/market/              US market sessions, trading days, NYSE holidays, movers board layout
 src/proxy.ts                 next-intl locale routing
 e2e/                         Playwright tests
@@ -69,10 +82,10 @@ e2e/                         Playwright tests
 - **Design source.** The pages implement the 妖镜 首页与个股页 v2 design canvas (Claude Design): the home page its 首页 · 上一版 board (`Main-prev.dc.html`, with the news-driven movers board), the movers page its 异动榜 board and the stock page its 个股页 board. 首页 · 新版 is not used. Where the drafts differ, the newer home board wins: the movers page also shows each stock's headline, news score and marks, and the 第二波 stage; the stock page is drawn for "XAAA" and implemented for KRVX (the same stock under its new ticker). Every page uses the home page's 1400px content width so the header lines up. The draft's three themes (深色 / 浅色 / 黑金) and both colour schemes (绿涨红跌 / 红涨绿跌) are reader settings in the footer, stored in the `yj-theme` / `yj-updown` cookies.
 - **Colours.** Use the tokens in `src/app/globals.css` (`bg-card`, `text-muted-foreground`, `text-primary-text`, …). Never hard-code a rising or falling colour: use `text-up` / `text-down` (and `bg-up-soft` / `bg-down-soft`), which follow the reader's setting. Risk tags use `warn`, never up/down. The chart reads the same tokens at runtime.
 - **Numbers and times.** Format through `src/lib/format.ts`: Chinese amounts and share counts use 万 / 亿, English ones K / M / B. Market times are US Eastern; the movers headers also show the reader's local time. Market data is delayed at least 15 minutes, and pages say so.
-- **Data.** Pages read through `src/lib/api/*` (`'use cache'` with `cacheLife("minutes")`, so pages regenerate about once a minute). Today these read `src/lib/api/mock`: `movers.ts` (the design's top ten per session, a generated rest of the board, generated earlier days), `stock.ts` (KRVX from the design; any other ticker generated to agree with its rows on the boards) and `companies.ts`. When the backend API is ready, replace the mock calls there and keep the types in `src/lib/api/types.ts` in line with the API.
+- **Data.** Pages read through `src/lib/api/*` (`'use cache'` with `cacheLife("minutes")`, so pages regenerate about once a minute), which call the API or, without `PENNY_API_URL`, `src/lib/api/mock`: `movers.ts` (the design's top ten per session, a generated rest of the board, generated earlier days, playing a live feed), `stock.ts` (KRVX from the design; any other ticker generated to agree with its rows on the boards) and `companies.ts`. `src/lib/api/v1.ts` mirrors the API's `docs/api.md` field for field; when the API changes, change it there first, then `from-api.ts` and the sample data. The API's times are ISO 8601 instants with New York's offset; the site turns them into New York clock times itself.
 - **Reader choices.** Up-or-down picks (shared by the home page and stock pages) and the watchlist are kept in the browser's localStorage until sign-in exists. The comment box explains that posting needs an account instead of pretending to post.
 - **Market calendar.** `src/lib/market/calendar.ts` holds NYSE holidays and early closes for 2026–2028. Extend it yearly, or replace it once the backend serves the trading calendar.
 
 ## Not built yet
 
-Sign-in (Clerk), the real backend API, posting comments, the replay page, generating statistics, saving strategies, a watchlist page, and a mobile header design.
+Sign-in (Clerk), live (intraday) boards and the data version 1 of the API lacks (news, earnings, dilution, sector movers, stages and marks), posting comments, the replay page, generating statistics, saving strategies, a watchlist page, and a mobile header design.

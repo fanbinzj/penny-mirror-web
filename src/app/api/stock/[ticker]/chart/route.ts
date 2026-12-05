@@ -11,5 +11,7 @@ export async function GET(request: NextRequest, { params }: RouteContext<"/api/s
   if (!symbol || !range || !STOCK_RANGES.includes(range)) {
     return Response.json({ error: "unknown ticker or range" }, { status: 400 });
   }
-  return Response.json(await getStockChart(requestLocale(request), symbol, range));
+  const chart = await getStockChart(requestLocale(request), symbol, range);
+  if (!chart) return Response.json({ error: "no such stock" }, { status: 404 });
+  return Response.json(chart);
 }

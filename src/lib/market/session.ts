@@ -73,6 +73,40 @@ export function formatEtClock(instant: Date): string {
   return etClock.format(instant);
 }
 
+const etClockSeconds = new Intl.DateTimeFormat("en-US", {
+  timeZone: ET_TIME_ZONE,
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hourCycle: "h23",
+});
+
+/** "09:31" (or "09:31:05" with seconds): the New York wall clock of an ISO 8601 instant, as the API sends times. */
+export function formatEtTime(iso: string, withSeconds = false): string {
+  return (withSeconds ? etClockSeconds : etClock).format(new Date(iso));
+}
+
+/** The New York date of an ISO 8601 instant, YYYY-MM-DD. */
+export function etDateOf(iso: string | Date): string {
+  return etWallClock(typeof iso === "string" ? new Date(iso) : iso).date;
+}
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
+
+/**
+ * An instant as the API writes it: ISO 8601 with New York's offset, "2026-12-03T09:31:05-05:00".
+ * Whole seconds; New York's offsets are whole minutes, so the seconds read the same in any zone.
+ */
+export function formatEtIso(instant: Date): string {
+  const { date, minutes } = etWallClock(instant);
+  const minuteStart = Math.floor(instant.getTime() / 60_000) * 60_000;
+  const wallAsUtc = Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)), 0, minutes);
+  const offset = Math.round((wallAsUtc - minuteStart) / 60_000);
+  const sign = offset < 0 ? "-" : "+";
+  const zone = `${sign}${pad2(Math.floor(Math.abs(offset) / 60))}:${pad2(Math.abs(offset) % 60)}`;
+  return `${date}T${pad2(Math.floor(minutes / 60))}:${pad2(minutes % 60)}:${pad2(instant.getUTCSeconds())}${zone}`;
+}
+
 let localClock: Intl.DateTimeFormat | undefined;
 
 /** "HH:mm" in the runtime's own time zone; call it in the browser to get the reader's local time. */

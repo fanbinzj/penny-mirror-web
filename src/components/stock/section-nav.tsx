@@ -3,33 +3,36 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
+import type { StockSection } from "./sections";
 
-export const STOCK_SECTIONS = ["news", "splits", "earnings", "discussion"] as const;
-export type StockSection = (typeof STOCK_SECTIONS)[number];
-
-/** Jumps to the page's sections, underlining the one being read. */
-export function SectionNav({ commentCount }: { commentCount: number }) {
+/** Jumps to the page's sections (`sections`, in page order), underlining the one being read. */
+export function SectionNav({ sections, commentCount }: { sections: readonly StockSection[]; commentCount: number }) {
   const t = useTranslations("Stock.sections");
-  const [active, setActive] = useState<StockSection>("news");
+  const first = sections[0] ?? "discussion";
+  const [active, setActive] = useState<StockSection>(first);
+  const ids = sections.join(" ");
 
   useEffect(() => {
-    const sections = STOCK_SECTIONS.map((id) => document.getElementById(id)).filter((el): el is HTMLElement => el !== null);
+    const elements = ids
+      .split(" ")
+      .map((id) => document.getElementById(id))
+      .filter((el): el is HTMLElement => el !== null);
     // A section counts as being read once its top passes the upper third of the window.
     const observer = new IntersectionObserver(
       () => {
         const line = window.innerHeight / 3;
-        const current = sections.filter((el) => el.getBoundingClientRect().top <= line).at(-1);
-        setActive((current?.id as StockSection | undefined) ?? "news");
+        const current = elements.filter((el) => el.getBoundingClientRect().top <= line).at(-1);
+        setActive((current?.id as StockSection | undefined) ?? first);
       },
       { rootMargin: "0px 0px -66% 0px", threshold: [0, 1] },
     );
-    sections.forEach((el) => observer.observe(el));
+    elements.forEach((el) => observer.observe(el));
     return () => observer.disconnect();
-  }, []);
+  }, [ids, first]);
 
   return (
     <nav aria-label={t("label")} className="flex gap-1 overflow-x-auto border-b border-border whitespace-nowrap">
-      {STOCK_SECTIONS.map((id) => (
+      {sections.map((id) => (
         <a
           key={id}
           href={`#${id}`}

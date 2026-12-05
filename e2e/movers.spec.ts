@@ -56,10 +56,12 @@ test("exports the board as CSV", async ({ page }) => {
 
 test("loads an earlier trading day", async ({ page }) => {
   await page.goto("/movers");
-  const picker = page.getByLabel("交易日");
+  const picker = page.getByRole("combobox", { name: "交易日" });
   const earlier = previousTradingDay(previousTradingDay(await picker.inputValue()));
+  // The picker offers only the days that have boards.
+  await expect(picker.locator(`option[value="${earlier}"]`)).toHaveCount(1);
   const response = page.waitForResponse((r) => r.url().includes(`/api/movers/day?locale=zh&date=${earlier}`));
-  await picker.fill(earlier);
+  await picker.selectOption(earlier);
   expect((await response).ok()).toBe(true);
   await expect(page.getByText(`${earlier} 的最终榜 · 示例数据`)).toBeVisible();
   await expect(page.locator("tbody tr").first()).toBeVisible();
