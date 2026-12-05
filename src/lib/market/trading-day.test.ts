@@ -24,6 +24,9 @@ describe("trading days", () => {
     expect(etInstant("2026-12-01", 9 * 60 + 30).toISOString()).toBe("2026-12-01T14:30:00.000Z"); // EST
     expect(etInstant("2026-07-01", 9 * 60 + 30).toISOString()).toBe("2026-07-01T13:30:00.000Z"); // EDT
     expect(etInstant("2026-11-30", 23 * 60).toISOString()).toBe("2026-12-01T04:00:00.000Z");
+    // Before 05:00 the first guess reads on the day before in New York.
+    expect(etInstant("2026-12-01", 4 * 60).toISOString()).toBe("2026-12-01T09:00:00.000Z");
+    expect(etInstant("2026-07-01", 0).toISOString()).toBe("2026-07-01T04:00:00.000Z");
   });
 
   it("knows session hours, including early closes", () => {

@@ -110,8 +110,9 @@ export function etInstant(isoDate: string, minutes: number): Date {
   );
   for (let i = 0; i < 2; i++) {
     const seen = etWallClock(new Date(guess));
-    const dayShift = seen.date === isoDate ? 0 : seen.date < isoDate ? 1440 : -1440;
-    guess += (minutes - seen.minutes - dayShift) * 60_000;
+    // Where the guess reads on the date's own clock: a reading on the day before is a day's minutes earlier.
+    const seenMinutes = seen.minutes + (seen.date === isoDate ? 0 : seen.date < isoDate ? -1440 : 1440);
+    guess += (minutes - seenMinutes) * 60_000;
   }
   return new Date(guess);
 }
