@@ -1,11 +1,9 @@
 @../penny_mirror_architecture/repo-collaboration.md
 @AGENTS.md
 
-# 本仓库：web（妖镜网站）
+本仓库在协作约定里是 **web**。
 
-- 在协作约定里是 web：只做页面，数据只从 backend 的 API 取，不直连数据库。
-- API 以 backend 仓库的 `docs/api.md` 为准（读 `../penny_mirror_backend` 的 `develop`）。接口能用之前，用 `src/lib/api/mock` 的样例数据。
-- 主分支 `develop`。
+读不到上面引用的约定时（比如云端只 clone 了本仓库），先运行 `gh api "repos/fanbinzj/penny_mirror_architecture/contents/repo-collaboration.md?ref=main" -H "Accept: application/vnd.github.raw"` 读它。
 
 # Frontend tech stack — Penny Mirror (妖镜)
 
