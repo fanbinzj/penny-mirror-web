@@ -65,7 +65,7 @@ export function stockDetailFromApi(
     locale?: Locale;
   },
 ): StockDetail {
-  const { quote, ignition, formerSymbols, corporateActions, ...profile } = stock;
+  const { quote, ignition, formerSymbols, corporateActions, peers, ...profile } = stock;
   return {
     source: "api",
     generatedAt,
@@ -78,10 +78,12 @@ export function stockDetailFromApi(
           extended: quote.afterHours ? { session: "post", price: quote.afterHours.price, changePct: quote.afterHours.changePct } : null,
         }
       : null,
-    ignition: ignition ? { ...ignition, kind: null, stage: null } : null,
+    ignition: ignition ? { ...ignition, kind: known(IGNITION_KINDS, ignition.kind), stage: known(STAGES, ignition.stage) } : null,
     formerSymbols: formerSymbols ?? [],
     corporateActions: (corporateActions ?? []).filter((action) => known(ACTION_KINDS, action.kind) !== null),
     chart: chart ?? EMPTY_DAY_CHART,
+    // An API from before peers (§5.1) leaves them out; the page then leaves the section out too.
+    ...(peers ? { peers } : {}),
     ...(news ? { news: news.items.map((item) => newsItem(item, locale)) } : {}),
     ...social,
   };

@@ -179,7 +179,7 @@ describe("StockView", () => {
     renderWithProviders(<StockView detail={detail} />, { locale: "zh" });
 
     expect(screen.getByText(/盘后 \$2\.71/)).toHaveTextContent("收盘价 · 盘后 $2.71 +9.7% · 截至美东 12/3 20:00");
-    for (const tag of ["点火 06:56", "曾用代码 XAAA"]) expect(screen.getByText(tag)).toBeInTheDocument();
+    for (const tag of ["点火 06:56 · 走弱", "曾用代码 XAAA"]) expect(screen.getByText(tag)).toBeInTheDocument();
     expect(screen.queryByText(/示例数据/)).not.toBeInTheDocument();
 
     const quote = section("价格走势");
@@ -195,7 +195,14 @@ describe("StockView", () => {
     expect(splits.getByText("合股 1 : 20")).toBeInTheDocument();
     expect(splits.getByText("改代码 XAAA → KRVX")).toBeInTheDocument();
 
-    for (const name of ["新闻与公告", "财报", "稀释雷达", "同板块异动", "讨论", "猜涨跌"]) {
+    const peers = section("同板块异动");
+    expect(peers.getAllByRole("link").map((link) => [link.getAttribute("href"), link.textContent])).toEqual([
+      ["/stock/PXRB", "PXRBPyxor Bio Inc$1.12+34.5%"],
+      ["/stock/NVLX", "NVLXNovalix Inc$0.48+21.0%"],
+      ["/stock/QTMB", "QTMBQuantum Biologics Corp——"],
+    ]);
+
+    for (const name of ["新闻与公告", "财报", "稀释雷达", "讨论", "猜涨跌"]) {
       expect(screen.queryByRole("region", { name })).not.toBeInTheDocument();
     }
     // The splits are all that is left below the chart, so there is nothing to navigate between.

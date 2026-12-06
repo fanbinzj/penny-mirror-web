@@ -156,9 +156,14 @@ export function PeerMovers({ peers }: { peers: StockPeer[] }) {
                 <span className="truncate text-xs text-muted-foreground">{peer.name}</span>
               </span>
               <span className="flex flex-col items-end gap-0.5">
-                <span className="font-medium">{formatPrice(peer.price)}</span>
-                <span className={cn("text-xs font-semibold", peer.changePct >= 0 ? "text-up" : "text-down")}>
-                  {formatSignedPercent(peer.changePct)}
+                <span className="font-medium">{peer.price === null ? "—" : formatPrice(peer.price)}</span>
+                <span
+                  className={cn(
+                    "text-xs font-semibold",
+                    peer.changePct === null ? "text-muted-foreground" : peer.changePct >= 0 ? "text-up" : "text-down",
+                  )}
+                >
+                  {peer.changePct === null ? "—" : formatSignedPercent(peer.changePct)}
                 </span>
               </span>
             </Link>

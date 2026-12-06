@@ -160,7 +160,7 @@ export interface HomeData {
 // ── Stock page ──────────────────────────────────────────────────────────────
 
 /** Who the company is and its key numbers: the API's stock fields, less the quote and the history. */
-export type StockProfile = Omit<v1.StockResponse, "quote" | "ignition" | "formerSymbols" | "corporateActions">;
+export type StockProfile = Omit<v1.StockResponse, "quote" | "ignition" | "formerSymbols" | "corporateActions" | "peers">;
 
 /** The latest trading day's quote: the API's, plus which price leads (added by the site). */
 export interface StockQuote extends v1.StockQuote {
@@ -173,11 +173,8 @@ export interface StockQuote extends v1.StockQuote {
   extended: { session: "pre" | "post"; price: number; changePct: number | null } | null;
 }
 
-/** The latest day's first ignition: the API's, plus what set it off and the stage, which the API does not send yet. */
-export interface StockIgnition extends v1.StockIgnition {
-  kind: v1.IgnitionKind | null;
-  stage: v1.MoverStage | null;
-}
+/** The latest day's first ignition, with what set it off and the stage its session ended in. */
+export type StockIgnition = v1.StockIgnition;
 
 export type StockChart = v1.StockChartResponse;
 export type StockChartPoint = v1.IntradayPoint | v1.DailyPoint;
@@ -223,12 +220,8 @@ export interface StockDilution {
   authorizedUnissued: number;
 }
 
-export interface StockPeer {
-  symbol: string;
-  name: string;
-  price: number;
-  changePct: number;
-}
+/** A peer mover; its price and change are null when the day's minute bars have not arrived. */
+export type StockPeer = v1.StockPeer;
 
 export interface StockPoll {
   bulls: number;

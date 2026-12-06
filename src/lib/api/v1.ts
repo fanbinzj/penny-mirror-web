@@ -27,13 +27,13 @@ export interface ApiError {
 
 // ── Movers (§4) ─────────────────────────────────────────────────────────────
 
-/** How the board classifies a mover's momentum. Version 1 always sends null: the rules are not settled yet. */
+/** How the board classifies a mover's momentum at the end of the session (§4.3); every board row has one. */
 export type MoverStage = "gapOpen" | "continuing" | "platform" | "weakening" | "secondWave" | "notIgnited";
 
-/** What set a move off: a news item, a breakout above a prior high, or a gap at the open. Version 1 always sends null. */
+/** What set a move off: a news item, a breakout above a prior high, or a gap at the open (§4.3). */
 export type IgnitionKind = "news" | "breakout" | "gap";
 
-/** Warning marks: broke below a key level, gapped, or trading dried up. Version 1 always sends null. */
+/** Warning marks: broke below the ignition price, a gap in trading, or trading dried up (§4.3); at most one. */
 export type MoverMark = "brokeDown" | "gapped" | "lowActivity";
 
 /** GET /api/v1/movers/dates (§4.1): the trading days that have boards, newest first. */
@@ -163,6 +163,23 @@ export interface StockResponse {
   formerSymbols: string[];
   /** Splits, reverse splits, symbol changes and renames, newest first; announced splits that are not effective yet have future dates. */
   corporateActions: CorporateAction[];
+  /**
+   * 同板块异动: up to 5 stocks of the same industry (the sector when there is no industry; empty when
+   * neither is known) that made any board on the latest trading day (the first of §4.1's dates), this
+   * stock excluded, by changePct from high to low, those without a change last. Empty when there are none.
+   */
+  peers: StockPeer[];
+}
+
+/**
+ * A peer as on that day's board row: the regular session's row if it made that board, otherwise the
+ * pre-market's, otherwise the after-hours'. Prices are the ones actually traded that day.
+ */
+export interface StockPeer {
+  symbol: string;
+  name: string;
+  price: number | null;
+  changePct: number | null;
 }
 
 /** The latest trading day, after the close (version 1 has no intraday prices), on that day's share basis (see StockResponse). */
@@ -193,6 +210,9 @@ export interface StockIgnition {
   session: TradingSession;
   at: IsoInstant;
   count: number;
+  /** What set it off, and the stage that session ended in: the same as that session's board row (§4.3). */
+  kind: IgnitionKind | null;
+  stage: MoverStage | null;
 }
 
 /** One corporate action. Prices around a split are the ones actually traded then, not split-adjusted. */

@@ -60,10 +60,11 @@ describe("stockDetailFromApi", () => {
     expect(detail.profile).toMatchObject({ symbol: "KRVX", listing: "NASDAQ CM", float: null, week52: { since: "2026-10-12" } });
     expect(detail.profile).not.toHaveProperty("quote");
     expect(detail.quote).toEqual({ ...QUOTE, priceKind: "close", extended: { session: "post", price: 2.71, changePct: 9.7 } });
-    expect(detail.ignition).toEqual({ session: "pre", at: "2026-12-03T06:56:00-05:00", count: 3, kind: null, stage: null });
+    expect(detail.ignition).toEqual({ session: "pre", at: "2026-12-03T06:56:00-05:00", count: 3, kind: "news", stage: "weakening" });
     expect(detail.corporateActions).toEqual(STOCK.corporateActions);
     // What version 1 does not have stays out; the poll and the discussion come from elsewhere.
-    for (const key of ["news", "earnings", "dilution", "peers"]) expect(detail).not.toHaveProperty(key);
+    for (const key of ["news", "earnings", "dilution"]) expect(detail).not.toHaveProperty(key);
+    expect(detail.peers?.map((peer) => peer.symbol)).toEqual(["PXRB", "NVLX", "QTMB"]);
     expect(detail.poll).toBe(social.poll);
     expect(detail.comments).toBe(social.comments);
   });
@@ -85,6 +86,18 @@ describe("stockDetailFromApi", () => {
     expect(detail.profile.listedOn).toEqual({ date: null, precision: "unknown" });
     expect(detail.quote).toMatchObject({ tradeDate: "2026-12-04", turnover: null, preMarket: { high: null, low: null, volume: null } });
     expect(detail.chart).toEqual(EMPTY_DAY_CHART_RESPONSE);
+  });
+
+  it("keeps an empty peer list, and leaves the peers out for an API from before them", () => {
+    expect(stockDetailFromApi({ ...STOCK, peers: [] }, DAY_CHART, context).peers).toEqual([]);
+    const older: Partial<StockResponse> = { ...STOCK };
+    delete older.peers;
+    expect(stockDetailFromApi(older as StockResponse, DAY_CHART, context)).not.toHaveProperty("peers");
+  });
+
+  it("drops an ignition kind or stage the site does not know yet", () => {
+    const later = { ...STOCK, ignition: { ...STOCK.ignition!, kind: "halt", stage: "rocket" } } as unknown as StockResponse;
+    expect(stockDetailFromApi(later, DAY_CHART, context).ignition).toMatchObject({ kind: null, stage: null });
   });
 
   it("has no extended price on a day without after-hours trades", () => {

@@ -83,12 +83,18 @@ export const STOCK: StockResponse = {
   shortInterestPct: null,
   institutionalPct: null,
   quote: QUOTE,
-  ignition: { session: "pre", at: "2026-12-03T06:56:00-05:00", count: 3 },
+  ignition: { session: "pre", at: "2026-12-03T06:56:00-05:00", count: 3, kind: "news", stage: "weakening" },
   formerSymbols: ["XAAA"],
   corporateActions: [
     { date: "2026-11-20", kind: "reverseSplit", sharesBefore: 20, sharesAfter: 1, closeBefore: 0.12, openAfter: 2.31, after30dPct: null },
     { date: "2026-10-15", kind: "symbolChange", fromSymbol: "XAAA", toSymbol: "KRVX" },
     { date: "2026-10-15", kind: "rename", fromName: "Xaaa Inc", toName: "Kravix Therapeutics Inc" },
+  ],
+  // §5.1's example, and a peer whose change cannot be worked out yet, which comes last.
+  peers: [
+    { symbol: "PXRB", name: "Pyxor Bio Inc", price: 1.12, changePct: 34.5 },
+    { symbol: "NVLX", name: "Novalix Inc", price: 0.48, changePct: 21.0 },
+    { symbol: "QTMB", name: "Quantum Biologics Corp", price: null, changePct: null },
   ],
 };
 
@@ -152,7 +158,8 @@ export const STOCK_WITHOUT_MINUTE_BARS: StockResponse = {
     preMarket: { high: null, low: null, volume: null },
     asOf: "2026-12-04T20:00:00-05:00",
   },
-  ignition: { session: "pre", at: "2026-12-04T06:56:00-05:00", count: 3 },
+  // Without minute bars only a news ignition is told apart, and the stage is a rough one (§4.3).
+  ignition: { session: "pre", at: "2026-12-04T06:56:00-05:00", count: 3, kind: null, stage: "continuing" },
 };
 
 /** Its 1-day chart: no points yet, though the board saw the ignition. */
