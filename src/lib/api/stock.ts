@@ -6,7 +6,7 @@ import { topTickers } from "./boards";
 import { moversDayFromApi, stockDetailFromApi } from "./from-api";
 import { featuredTickers, mockStockChart, mockStockComments, mockStockDetail, mockStockSocial } from "./mock/stock";
 import type { CommentSort, StockChart, StockCommentsPage, StockDetail, StockRange } from "./types";
-import type { MoversResponse, StockChartResponse, StockResponse } from "./v1";
+import type { MoversResponse, StockChartResponse, StockNewsResponse, StockResponse } from "./v1";
 
 const stockPath = (symbol: string) => `/stocks/${encodeURIComponent(symbol)}`;
 
@@ -22,13 +22,31 @@ export async function getStockDetail(locale: Locale, symbol: string): Promise<St
   if (!origin) return mockStockDetail(symbol, locale, now);
   const stock = await getV1<StockResponse>(origin, stockPath(symbol));
   if (!stock) return null;
-  const chart = stock.symbol === symbol ? await getV1<StockChartResponse>(origin, `${stockPath(symbol)}/chart`, { range: "1d" }) : null;
+  const [chart, news] = await Promise.all([
+    stock.symbol === symbol ? getV1<StockChartResponse>(origin, `${stockPath(symbol)}/chart`, { range: "1d" }) : null,
+    getStockNews(origin, stock.symbol),
+  ]);
   return stockDetailFromApi(stock, chart, {
     generatedAt: now.getTime(),
     fallbackTradeDate: latestTradeDate(now),
+    news,
+    locale,
     // The API has no polls or discussion yet: they stay sample data.
     social: mockStockSocial(stock.symbol, locale, now),
   });
+}
+
+/**
+ * The stock's news (§5.3), or null when the API cannot give it: the page then leaves the news section
+ * out instead of failing, since the rest of the page does not depend on it.
+ */
+async function getStockNews(origin: string, symbol: string): Promise<StockNewsResponse | null> {
+  try {
+    return await getV1<StockNewsResponse>(origin, `${stockPath(symbol)}/news`);
+  } catch (error) {
+    console.error(`No news for ${symbol}:`, error instanceof Error ? error.message : error);
+    return null;
+  }
 }
 
 /** The price chart for a time range; null when there is no such stock. */

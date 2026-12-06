@@ -2,7 +2,15 @@
  * The examples in penny_mirror_backend's docs/api.md (version 1), as the website API sends them.
  * The chart has a few more points than the document's one, so that the ignition falls between two.
  */
-import type { MoverRow, MoversDatesResponse, MoversResponse, StockChartResponse, StockQuote, StockResponse } from "@/lib/api/v1";
+import type {
+  MoverRow,
+  MoversDatesResponse,
+  MoversResponse,
+  StockChartResponse,
+  StockNewsResponse,
+  StockQuote,
+  StockResponse,
+} from "@/lib/api/v1";
 
 export const MOVERS_DATES: MoversDatesResponse = { dates: ["2026-12-03", "2026-12-02", "2026-12-01", "2026-11-30", "2026-10-27"] };
 
@@ -24,6 +32,7 @@ export const MOVER_ROW: MoverRow = {
   mark: null,
   float: null,
   news: null,
+  newsEn: null,
   newsScore: null,
 };
 
@@ -153,4 +162,34 @@ export const EMPTY_DAY_CHART_RESPONSE: StockChartResponse = {
   previousClose: 1.57,
   points: [],
   ignition: { at: "2026-12-04T06:56:00-05:00" },
+};
+
+/** §5.3's example: a Dow Jones story and an 8-K, plus an amended S-1. */
+export const NEWS: StockNewsResponse = {
+  items: [
+    {
+      id: "dj-1ff6d02e",
+      publishedAt: "2026-12-03T06:52:00-05:00",
+      title: "Kravix 公布 KRV-201 二期中期数据，达到主要终点",
+      titleEn: "Kravix: KRV-201 Phase 2 interim data meets primary endpoint",
+      form: null,
+      source: "Dow Jones",
+    },
+    {
+      id: "sec-0001193125-26-123456",
+      publishedAt: "2026-12-03T06:40:00-05:00",
+      title: "8-K：经营业绩和财务状况；其他事项",
+      titleEn: "8-K: Results of Operations and Financial Condition; Other Events",
+      form: "8-K",
+      source: "SEC EDGAR",
+    },
+    {
+      id: "sec-0001193125-26-120001",
+      publishedAt: "2026-12-01T16:05:00-05:00",
+      title: "S-1/A: Registration statement amendment",
+      titleEn: "S-1/A: Registration statement amendment",
+      form: "S-1/A",
+      source: "SEC EDGAR",
+    },
+  ],
 };

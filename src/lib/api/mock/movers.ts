@@ -210,6 +210,7 @@ export interface SampleRow extends MoverRow {
   float: number;
   stage: MoverStage;
   news: string;
+  newsEn: string;
   newsScore: number;
 }
 
@@ -253,6 +254,7 @@ function sampleTopRows(session: TradingSession, tradeDate: string, locale: Local
         mark,
         float: company.float,
         news: NEWS[news][locale],
+        newsEn: NEWS[news].en,
         newsScore,
       };
     },
@@ -368,6 +370,7 @@ function generatedRows(
             : null,
       float: company.float,
       news: news.text[locale],
+      newsEn: news.text.en,
       newsScore: news.score,
     };
   });

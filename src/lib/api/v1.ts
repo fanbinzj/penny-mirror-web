@@ -93,8 +93,16 @@ export interface MoverRow {
   mark: MoverMark | null;
   /** Shares available to trade. The database has no float yet: always null in version 1. */
   float: number | null;
-  /** The headline behind the move, and how bullish it scores. Null until news reaches the database (penny_mirror_db #10). */
+  /**
+   * The stock's news that trading day (§4.2), in Chinese: the database's one-line summary of the day if
+   * there is one, otherwise the day's latest headline, in Chinese when translated and in English when
+   * not; null without news. The day runs from 20:00 the trading day before to 20:00 (New York). All
+   * three sessions' rows carry the same item.
+   */
   news: string | null;
+  /** The same item in English. */
+  newsEn: string | null;
+  /** The summary's score, −10 to 10, positive is bullish; null until it is scored, when `news` is a headline. */
   newsScore: number | null;
 }
 
@@ -219,6 +227,29 @@ export interface DailyPoint {
   date: TradeDate;
   price: number;
   volume: number;
+}
+
+/**
+ * GET /api/v1/stocks/{symbol}/news?limit=20 (§5.3): the stock's news and SEC filings, newest first
+ * (`limit` 1 to 100, 20 without it). Only what the board counts as news. Empty `items` without news;
+ * 404 for no such stock. Not cached: an item can be read as soon as it reaches the database.
+ */
+export interface StockNewsResponse {
+  items: StockNewsItem[];
+}
+
+export interface StockNewsItem {
+  /** Stable: "dj-" and the story number, or "sec-" and the accession number. */
+  id: string;
+  /** The story's time (to the minute), or when EDGAR accepted the filing. */
+  publishedAt: IsoInstant;
+  /** In Chinese; in English until it is translated. */
+  title: string;
+  titleEn: string;
+  /** The SEC form, amendments with "/A" ("8-K/A"); null for a Dow Jones story. */
+  form: string | null;
+  /** "Dow Jones" or "SEC EDGAR". */
+  source: string;
 }
 
 /**

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { stockDetailFromApi } from "@/lib/api/from-api";
 import { mockStockComments, mockStockDetail, mockStockSocial } from "@/lib/api/mock/stock";
 import { FEATURES, type Features } from "@/lib/features";
-import { DAY_CHART, EMPTY_DAY_CHART_RESPONSE, STOCK, STOCK_WITHOUT_MINUTE_BARS } from "@/test/api-v1-examples";
+import { DAY_CHART, EMPTY_DAY_CHART_RESPONSE, NEWS, STOCK, STOCK_WITHOUT_MINUTE_BARS } from "@/test/api-v1-examples";
 import { renderWithProviders } from "@/test/render";
 import { StockView } from "./stock-view";
 
@@ -200,6 +200,30 @@ describe("StockView", () => {
     }
     // The splits are all that is left below the chart, so there is nothing to navigate between.
     expect(screen.queryByRole("navigation", { name: "页内导航" })).not.toBeInTheDocument();
+  });
+
+  it("shows the API's news and filings, newest first, with offerings marked", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-04T15:00:00Z"));
+    const now = new Date();
+    const detail = stockDetailFromApi(STOCK, DAY_CHART, {
+      generatedAt: now.getTime(),
+      fallbackTradeDate: "2026-12-04",
+      social: mockStockSocial("KRVX", "zh", now),
+      news: NEWS,
+    });
+    renderWithProviders(<StockView detail={detail} />, { locale: "zh" });
+
+    const news = section("新闻与公告");
+    const titles = news.getAllByText(/Kravix 公布|8-K：|S-1\/A:/).map((node) => node.textContent);
+    expect(titles).toEqual([
+      "Kravix 公布 KRV-201 二期中期数据，达到主要终点",
+      "8-K：经营业绩和财务状况；其他事项",
+      "S-1/A: Registration statement amendment",
+    ]);
+    expect(news.getByText("S-1/A 增发")).toBeInTheDocument();
+    expect(news.getByText("8-K")).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "页内导航" })).toBeInTheDocument();
   });
 
   it("copes with an unknown listing date and a day whose minute bars have not arrived", () => {

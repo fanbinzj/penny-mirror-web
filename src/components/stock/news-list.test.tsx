@@ -22,4 +22,10 @@ describe("NewsList", () => {
     expect(screen.queryByText("6-K 增发")).toBeNull();
     expect(screen.getByText("Dow Jones", { exact: false })).toBeInTheDocument();
   });
+
+  it("labels amended offering forms as offerings too", () => {
+    renderWithProviders(<NewsList news={[item("a", "S-1/A", "SEC EDGAR"), item("b", "8-K/A", "SEC EDGAR")]} tradeDate="2026-12-04" />);
+    expect(screen.getByText("S-1/A 增发")).toBeInTheDocument();
+    expect(screen.getByText("8-K/A")).toBeInTheDocument();
+  });
 });

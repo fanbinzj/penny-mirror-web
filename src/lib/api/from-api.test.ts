@@ -6,6 +6,7 @@ import {
   MOVER_ROW,
   MOVERS,
   MOVERS_WITHOUT_MINUTE_BARS,
+  NEWS,
   QUOTE,
   STOCK,
   STOCK_WITHOUT_MINUTE_BARS,
@@ -18,6 +19,13 @@ const social = mockStockSocial("KRVX", "zh", new Date("2026-12-04T15:00:00Z"));
 const context = { generatedAt: 1, fallbackTradeDate: "2026-12-04", social };
 
 describe("moversDayFromApi", () => {
+  it("shows a row's news in English on the English pages", () => {
+    const row = { ...MOVER_ROW, news: "Kravix 二期数据达到主要终点", newsEn: "Kravix Phase 2 data meets primary endpoint", newsScore: 6 };
+    const body: MoversResponse = { ...MOVERS, boards: { ...MOVERS.boards, regular: { ...MOVERS.boards.regular, rows: [row] } } };
+    expect(moversDayFromApi(body, 1).boards.regular.rows[0].news).toBe("Kravix 二期数据达到主要终点");
+    expect(moversDayFromApi(body, 1, "en").boards.regular.rows[0].news).toBe("Kravix Phase 2 data meets primary endpoint");
+  });
+
   it("dates every board with the response's trading day and marks the data as the API's", () => {
     const day = moversDayFromApi(MOVERS, 1);
     expect(day).toMatchObject({ source: "api", generatedAt: 1, tradeDate: "2026-12-03", asOf: "2026-12-03T20:00:00-05:00" });
@@ -82,5 +90,17 @@ describe("stockDetailFromApi", () => {
   it("has no extended price on a day without after-hours trades", () => {
     const detail = stockDetailFromApi({ ...STOCK, quote: { ...QUOTE, afterHours: null } }, DAY_CHART, context);
     expect(detail.quote).toMatchObject({ priceKind: "close", extended: null });
+  });
+  it("lists the news with Chinese titles, or English ones on the English pages, and leaves it out when the API had none to give", () => {
+    expect(stockDetailFromApi(STOCK, DAY_CHART, { ...context, news: NEWS }).news?.map((item) => [item.title, item.form, item.source])).toEqual([
+      ["Kravix 公布 KRV-201 二期中期数据，达到主要终点", null, "Dow Jones"],
+      ["8-K：经营业绩和财务状况；其他事项", "8-K", "SEC EDGAR"],
+      ["S-1/A: Registration statement amendment", "S-1/A", "SEC EDGAR"],
+    ]);
+    expect(stockDetailFromApi(STOCK, DAY_CHART, { ...context, news: NEWS, locale: "en" }).news?.[0].title).toBe(
+      "Kravix: KRV-201 Phase 2 interim data meets primary endpoint",
+    );
+    expect(stockDetailFromApi(STOCK, DAY_CHART, { ...context, news: { items: [] } }).news).toEqual([]);
+    expect(stockDetailFromApi(STOCK, DAY_CHART, context).news).toBeUndefined();
   });
 });

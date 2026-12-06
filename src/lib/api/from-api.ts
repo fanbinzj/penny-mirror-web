@@ -2,8 +2,9 @@
  * The API's answers as the pages read them: the site's own fields added, and every value the pages
  * switch on checked, since a later version of the API may send values this site does not know yet.
  */
+import type { Locale } from "@/i18n/routing";
 import { TRADING_SESSIONS } from "@/lib/market/session";
-import type { MoversDay, StockChart, StockDetail } from "./types";
+import type { MoversDay, StockChart, StockDetail, StockNewsItem } from "./types";
 import type * as v1 from "./v1";
 
 const STAGES = ["gapOpen", "continuing", "platform", "weakening", "secondWave", "notIgnited"] as const satisfies readonly v1.MoverStage[];
@@ -16,9 +17,11 @@ function known<T extends string>(values: readonly T[], value: unknown): T | null
   return typeof value === "string" && (values as readonly string[]).includes(value) ? (value as T) : null;
 }
 
-function moverRow(row: v1.MoverRow): v1.MoverRow {
+/** A board row; the English pages show the news in English (`newsEn`). */
+function moverRow(row: v1.MoverRow, locale: Locale): v1.MoverRow {
   return {
     ...row,
+    news: locale === "en" ? (row.newsEn ?? row.news) : row.news,
     ignition: row.ignition ? { ...row.ignition, kind: known(IGNITION_KINDS, row.ignition.kind) } : null,
     trend: row.trend ?? [],
     stage: known(STAGES, row.stage),
@@ -27,11 +30,11 @@ function moverRow(row: v1.MoverRow): v1.MoverRow {
 }
 
 /** GET /movers → the movers page's day. The API always sends all three boards; each is the response's trading day. */
-export function moversDayFromApi(body: v1.MoversResponse, generatedAt: number): MoversDay {
+export function moversDayFromApi(body: v1.MoversResponse, generatedAt: number, locale: Locale = "zh"): MoversDay {
   const boards = {} as MoversDay["boards"];
   for (const session of TRADING_SESSIONS) {
     const board = body.boards[session];
-    boards[session] = { ...board, session, tradeDate: body.tradeDate, rows: board.rows.map(moverRow) };
+    boards[session] = { ...board, session, tradeDate: body.tradeDate, rows: board.rows.map((row) => moverRow(row, locale)) };
   }
   return { source: "api", generatedAt, tradeDate: body.tradeDate, asOf: body.asOf, boards };
 }
@@ -47,7 +50,20 @@ export const EMPTY_DAY_CHART: StockChart = { range: "1d", intraday: true, previo
 export function stockDetailFromApi(
   stock: v1.StockResponse,
   chart: v1.StockChartResponse | null,
-  { generatedAt, fallbackTradeDate, social }: { generatedAt: number; fallbackTradeDate: string; social: Pick<StockDetail, "poll" | "comments"> },
+  {
+    generatedAt,
+    fallbackTradeDate,
+    social,
+    news = null,
+    locale = "zh",
+  }: {
+    generatedAt: number;
+    fallbackTradeDate: string;
+    social: Pick<StockDetail, "poll" | "comments">;
+    /** GET /stocks/{symbol}/news (§5.3); null leaves the news section out, as when the API could not give it. */
+    news?: v1.StockNewsResponse | null;
+    locale?: Locale;
+  },
 ): StockDetail {
   const { quote, ignition, formerSymbols, corporateActions, ...profile } = stock;
   return {
@@ -66,6 +82,12 @@ export function stockDetailFromApi(
     formerSymbols: formerSymbols ?? [],
     corporateActions: (corporateActions ?? []).filter((action) => known(ACTION_KINDS, action.kind) !== null),
     chart: chart ?? EMPTY_DAY_CHART,
+    ...(news ? { news: news.items.map((item) => newsItem(item, locale)) } : {}),
     ...social,
   };
+}
+
+/** A news item as the news list shows it: the Chinese title (English until translated), or the English one on the English pages. */
+function newsItem({ id, publishedAt, title, titleEn, form, source }: v1.StockNewsItem, locale: Locale): StockNewsItem {
+  return { id, publishedAt, title: locale === "en" ? titleEn : title, form, source };
 }

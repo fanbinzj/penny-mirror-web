@@ -32,7 +32,7 @@ export async function getMoversDay(locale: Locale, date?: string): Promise<Mover
   const origin = apiOrigin();
   if (!origin) return mockMoversDay(locale, new Date(), date);
   const body = await getV1<MoversResponse>(origin, "/movers", { date });
-  return body && moversDayFromApi(body, Date.now());
+  return body && moversDayFromApi(body, Date.now(), locale);
 }
 
 /** The trading days that have boards, newest first: what the movers page's date picker offers. */
