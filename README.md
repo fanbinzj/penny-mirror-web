@@ -54,13 +54,13 @@ npm start            # or: npm start -- -p 8080
 | --- | --- |
 | `/` | Home: the three movers boards (top ten each, with headlines); switched off for version 1: polls, replay, on this day, stats lab, AI strategy |
 | `/movers` | The full 异动榜: every stock on a session's board, with filters (price, float, relative volume, stage), sorting, paging, CSV export and the earlier trading days that have boards. The view lives in the URL (`?session=pre&stage=continuing&sort=price.desc&page=2&date=2026-11-30`) |
-| `/stock/KRVX` | A stock page: price and chart (1D–All), news and SEC filings, splits, reverse splits, new symbols and names, earnings and cash runway, key data, dilution radar, sector movers; switched off for version 1: discussion, up-or-down poll. A former symbol redirects to the current one |
+| `/stock/KRVX` | A stock page: price and chart (1D–All), news and SEC filings, splits, reverse splits, new symbols and names, earnings and cash runway, key data, dilution radar, sector movers; switched off for version 1: discussion, up-or-down poll, the watchlist button. A former symbol redirects to the current one |
 
 English lives under `/en` (`/en/movers`, `/en/stock/KRVX`). Stock pages for the day's top movers are built ahead of time; any other ticker renders on its first visit and is cached after that.
 
 ### Version 1
 
-Version 1 (the user's decision of 2026-12-06, issue #2) shows the movers board alone: the home page's boards, `/movers` and stock pages. The other sections keep their code, sample data and tests but are switched off in `src/lib/features.ts`; turning one on there brings it back, with its link in the main navigation. The end-to-end tests follow the switches, and the unit tests switch the sections on where they test them.
+Version 1 (the user's decision of 2026-12-06, issue #2) shows the movers board alone: the home page's boards, `/movers` and stock pages. The other sections, the header's sign-in button and the stock page's watchlist button keep their code, sample data and tests but are switched off in `src/lib/features.ts`; turning one on there brings it back, with its link in the main navigation. The end-to-end tests follow the switches, and the unit tests switch the sections on where they test them.
 
 ## Layout
 

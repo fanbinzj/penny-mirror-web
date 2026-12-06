@@ -18,7 +18,7 @@ const LOW_FLOAT = 5_000_000;
 type SplitAction = Extract<CorporateAction, { sharesBefore: number }>;
 
 /** Breadcrumb, who the company is, its risk tags, and the delayed price (or, from the API, the latest close). */
-export function StockHeader({ detail }: { detail: StockDetail }) {
+export function StockHeader({ detail, watchlist }: { detail: StockDetail; watchlist: boolean }) {
   const t = useTranslations("Stock");
   const nav = useTranslations("Nav");
   const stages = useTranslations("Movers.stages");
@@ -127,7 +127,7 @@ export function StockHeader({ detail }: { detail: StockDetail }) {
           <span className="text-[13px] text-muted-foreground">{t("noQuote")}</span>
         )}
 
-        <StockActions symbol={profile.symbol} title={`${profile.symbol} ${profile.name}`} />
+        <StockActions symbol={profile.symbol} title={`${profile.symbol} ${profile.name}`} watchlist={watchlist} />
       </div>
     </div>
   );

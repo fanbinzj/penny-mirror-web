@@ -2,6 +2,7 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
+import { FEATURES } from "@/lib/features";
 import { HeaderSearch } from "./header-search";
 import { LocaleLink, LocaleSwitch } from "./locale-switch";
 import { Logo } from "./logo";
@@ -30,10 +31,12 @@ export async function SiteHeader() {
           <Suspense fallback={<LocaleLink pathname="/" />}>
             <LocaleSwitch />
           </Suspense>
-          {/* Sign-in (Clerk) is not wired up yet. */}
-          <Button type="button" size="pill">
-            {t("login")}
-          </Button>
+          {/* Sign-in (Clerk) is not wired up yet, so version 1 leaves the button out. */}
+          {FEATURES.signIn ? (
+            <Button type="button" size="pill">
+              {t("login")}
+            </Button>
+          ) : null}
         </div>
       </div>
     </header>

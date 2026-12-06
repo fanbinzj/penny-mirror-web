@@ -21,10 +21,14 @@ test("the home page renders without console errors", async ({ page }) => {
   expect(problems).toEqual([]);
 });
 
-test("the home page shows the movers and only the sections switched on, in both languages", async ({ page }) => {
-  for (const path of ["/", "/en"]) {
+test("the home page shows the movers and only what is switched on, in both languages", async ({ page }) => {
+  for (const [path, signIn] of [
+    ["/", "登录"],
+    ["/en", "Log in"],
+  ]) {
     await page.goto(path);
     await expect(page.locator("#movers")).toBeVisible();
+    await expect(page.getByRole("banner").getByRole("button", { name: signIn, exact: true })).toHaveCount(FEATURES.signIn ? 1 : 0);
     for (const { id, on } of SECTIONS) {
       await expect(page.locator(`#${id}`), `section #${id} on ${path}`).toHaveCount(on ? 1 : 0);
       await expect(page.getByRole("banner").locator(`a[href$="#${id}"]`), `link to #${id} on ${path}`).toHaveCount(on ? 1 : 0);

@@ -19,7 +19,7 @@ const SECTION = "scroll-mt-6";
  * 个股页: price and chart, news and filings, splits, earnings and discussion, with votes and risk data
  * alongside. Sections the data does not have are left out: the API has no news, earnings, dilution or
  * peers yet, and a stock that never made the boards has no quote. Version 1 also leaves out the
- * discussion and the vote (`features`, from src/lib/features.ts).
+ * discussion, the vote and the watchlist button (`features`, from src/lib/features.ts).
  */
 export function StockView({ detail, features = FEATURES }: { detail: StockDetail; features?: Features }) {
   const t = useTranslations("Stock");
@@ -30,7 +30,7 @@ export function StockView({ detail, features = FEATURES }: { detail: StockDetail
 
   return (
     <main className="mx-auto w-full max-w-[1448px] flex-1 px-6 pt-5 pb-6">
-      <StockHeader detail={detail} />
+      <StockHeader detail={detail} watchlist={features.watchlist} />
       <div className="flex flex-wrap items-start gap-12 pt-6">
         <div className="flex min-w-0 flex-[999_1_680px] flex-col gap-10">
           <section aria-label={t("chart.label")}>

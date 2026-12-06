@@ -103,10 +103,12 @@ describe("StockView", () => {
     expect(within(earnings.getAllByRole("row")[2]).getByText("约 7 个月")).not.toHaveClass("text-warn");
   });
 
-  it("leaves the discussion and the vote out of version 1", () => {
+  it("leaves the discussion, the vote and the watchlist out of version 1", () => {
     renderStock("KRVX");
     expect(screen.getByRole("navigation", { name: "页内导航" })).toHaveTextContent(/^新闻与公告合股与改名财报$/);
     for (const name of ["讨论", "猜涨跌"]) expect(screen.queryByRole("region", { name })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "加自选" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "分享" })).toBeInTheDocument();
   });
 
   it("takes an up-or-down pick, shows the split, and lets the reader change it", async () => {
@@ -125,7 +127,7 @@ describe("StockView", () => {
 
   it("adds the stock to the watchlist", async () => {
     const user = userEvent.setup();
-    renderStock("KRVX");
+    renderStock("KRVX", { features: { ...FEATURES, watchlist: true } });
     await user.click(screen.getByRole("button", { name: "加自选" }));
     expect(screen.getByRole("button", { name: "已自选" })).toHaveAttribute("aria-pressed", "true");
     expect(JSON.parse(window.localStorage.getItem("yj-watchlist")!)).toEqual(["KRVX"]);
