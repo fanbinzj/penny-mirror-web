@@ -430,7 +430,7 @@
     },
     "peers": {
       "title": "Sector movers",
-      "empty": "No movers in this sector today."
+      "empty": "No movers in this sector on the latest trading day."
     },
     "skeleton": "Loading the stock…"
   },

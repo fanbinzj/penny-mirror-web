@@ -233,6 +233,19 @@ describe("StockView", () => {
     expect(screen.getByRole("navigation", { name: "页内导航" })).toBeInTheDocument();
   });
 
+  it("says so when no peer made the boards", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-04T15:00:00Z"));
+    const now = new Date();
+    const detail = stockDetailFromApi({ ...STOCK, peers: [] }, DAY_CHART, {
+      generatedAt: now.getTime(),
+      fallbackTradeDate: "2026-12-04",
+      social: mockStockSocial("KRVX", "zh", now),
+    });
+    renderWithProviders(<StockView detail={detail} />, { locale: "zh" });
+    expect(section("同板块异动").getByText("最近一个交易日，同板块没有异动。")).toBeInTheDocument();
+  });
+
   it("copes with an unknown listing date and a day whose minute bars have not arrived", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-05T15:00:00Z")); // Saturday
