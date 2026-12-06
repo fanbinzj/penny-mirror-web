@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { TRADING_SESSIONS } from "@/lib/market/session";
-import { DAY_CHART, MOVER_ROW, MOVERS, QUOTE, STOCK } from "@/test/api-v1-examples";
+import {
+  DAY_CHART,
+  EMPTY_DAY_CHART_RESPONSE,
+  MOVER_ROW,
+  MOVERS,
+  MOVERS_WITHOUT_MINUTE_BARS,
+  QUOTE,
+  STOCK,
+  STOCK_WITHOUT_MINUTE_BARS,
+} from "@/test/api-v1-examples";
 import { EMPTY_DAY_CHART, moversDayFromApi, stockDetailFromApi } from "./from-api";
 import { mockStockSocial } from "./mock/stock";
 import type { MoversResponse, StockResponse } from "./v1";
@@ -16,14 +25,23 @@ describe("moversDayFromApi", () => {
     expect(day.boards.regular).toMatchObject({ total: 420, ignited: 260, rows: [MOVER_ROW] });
   });
 
-  it("drops values the site does not know yet, and fills in a board that is missing", () => {
+  it("drops values the site does not know yet", () => {
     const later = {
       ...MOVERS,
-      boards: { regular: { ...MOVERS.boards.regular, rows: [{ ...MOVER_ROW, stage: "rocket", mark: "halted", ignition: { ...MOVER_ROW.ignition, kind: "earnings" } }] } },
+      boards: {
+        ...MOVERS.boards,
+        regular: { ...MOVERS.boards.regular, rows: [{ ...MOVER_ROW, stage: "rocket", mark: "halted", ignition: { ...MOVER_ROW.ignition, kind: "earnings" } }] },
+      },
     } as unknown as MoversResponse;
     const day = moversDayFromApi(later, 1);
     expect(day.boards.regular.rows[0]).toMatchObject({ stage: null, mark: null, ignition: { at: "2026-12-03T09:44:00-05:00", count: 3, kind: null } });
-    expect(day.boards.pre).toEqual({ session: "pre", total: 0, ignited: 0, rows: [], tradeDate: "2026-12-03" });
+  });
+
+  it("keeps what a day without minute bars lacks: prices, turnover, trend lines, and an empty board", () => {
+    const day = moversDayFromApi(MOVERS_WITHOUT_MINUTE_BARS, 1);
+    expect(day.boards.pre.rows[0]).toMatchObject({ symbol: "ZNTQ", price: null, changePct: null, highPct: null, turnover: null, trend: [] });
+    expect(day.boards.regular.rows[0]).toMatchObject({ price: 2.47, turnover: null, trend: [] });
+    expect(day.boards.post).toEqual({ session: "post", total: 0, ignited: 0, rows: [], tradeDate: "2026-12-04" });
   });
 });
 
@@ -52,6 +70,13 @@ describe("stockDetailFromApi", () => {
     const detail = stockDetailFromApi(quiet, null, context);
     expect(detail).toMatchObject({ tradeDate: "2026-12-04", quote: null, ignition: null, chart: EMPTY_DAY_CHART });
     expect(detail.corporateActions).toEqual(STOCK.corporateActions);
+  });
+
+  it("copes with an unknown listing date, a day without minute bars and an empty 1-day chart", () => {
+    const detail = stockDetailFromApi(STOCK_WITHOUT_MINUTE_BARS, EMPTY_DAY_CHART_RESPONSE, context);
+    expect(detail.profile.listedOn).toEqual({ date: null, precision: "unknown" });
+    expect(detail.quote).toMatchObject({ tradeDate: "2026-12-04", turnover: null, preMarket: { high: null, low: null, volume: null } });
+    expect(detail.chart).toEqual(EMPTY_DAY_CHART_RESPONSE);
   });
 
   it("has no extended price on a day without after-hours trades", () => {

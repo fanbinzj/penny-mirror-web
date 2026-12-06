@@ -1,8 +1,10 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { moversDayFromApi } from "@/lib/api/from-api";
 import { mockMoversDates, mockMoversDay } from "@/lib/api/mock/movers";
 import type { MoversDay } from "@/lib/api/types";
+import { MOVERS_WITHOUT_MINUTE_BARS } from "@/test/api-v1-examples";
 import { renderWithProviders } from "@/test/render";
 import { MoversBoard } from "./movers-board";
 
@@ -214,6 +216,26 @@ describe("MoversBoard", () => {
     expect(tab(/盘中/)).toHaveAttribute("aria-selected", "true");
     await user.click(tab(/盘后/));
     expect(screen.getByText("这个时段没有上榜的股票。")).toBeInTheDocument();
+  });
+
+  it("shows a day whose minute bars have not arrived, with dashes for what is missing", async () => {
+    const user = userEvent.setup();
+    const saturday = "2026-12-05T15:00:00Z";
+    renderAt(saturday, { day: moversDayFromApi(MOVERS_WITHOUT_MINUTE_BARS, Date.parse(saturday)), dates: ["2026-12-04"] });
+    await user.click(tab(/盘前/));
+    const row = within(bodyRows()[0]);
+    expect(row.getByText("ZNTQ")).toBeInTheDocument();
+    // Price, change, high and turnover wait for the minute bars, as do the trend line, float, score and stage.
+    expect(row.getAllByText("—")).toHaveLength(8);
+    expect(row.queryByText(/NaN/)).not.toBeInTheDocument();
+  });
+
+  it("ignores a date in the URL that is not a real day", () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const day = renderAt(TUESDAY_MORNING, { search: "?date=2026-02-30" });
+    expect(screen.getByRole("combobox", { name: "交易日" })).toHaveValue(day.tradeDate);
+    expect(fetchMock).not.toHaveBeenCalledWith(expect.stringContaining("2026-02-30"));
   });
 
   it("speaks English", () => {

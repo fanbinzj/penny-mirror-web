@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { addDays, isTradingDay, previousTradingDay, tradingDaysUntil } from "./calendar";
+import { addDays, isIsoDate, isTradingDay, previousTradingDay, tradingDaysUntil } from "./calendar";
 import { etInstant, latestTradeDate, sessionHours } from "./session";
+
+describe("isIsoDate", () => {
+  it("accepts real days written YYYY-MM-DD and nothing else", () => {
+    expect(isIsoDate("2026-12-04")).toBe(true);
+    expect(isIsoDate("2028-02-29")).toBe(true); // a leap day
+    for (const value of ["2026-02-30", "2027-02-29", "2026-13-01", "2026-12-4", "20261204", "2026-12-04T00:00", ""]) {
+      expect(isIsoDate(value), value).toBe(false);
+    }
+  });
+});
 
 describe("trading days", () => {
   it("skips weekends and holidays", () => {

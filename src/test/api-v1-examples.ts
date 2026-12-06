@@ -94,3 +94,63 @@ export const DAY_CHART: StockChartResponse = {
   ],
   ignition: { at: "2026-12-03T06:56:00-05:00" },
 };
+
+/**
+ * A day whose minute bars are not in the database yet (docs/api.md §7), as 12-04 is: the pre-market
+ * board has no prices, nothing has turnover or a trend line, and nobody made the after-hours board.
+ */
+export const MOVERS_WITHOUT_MINUTE_BARS: MoversResponse = {
+  tradeDate: "2026-12-04",
+  asOf: "2026-12-04T20:00:00-05:00",
+  boards: {
+    pre: {
+      session: "pre",
+      total: 1,
+      ignited: 1,
+      rows: [
+        {
+          ...MOVER_ROW,
+          symbol: "ZNTQ",
+          name: "Zentiq Inc",
+          price: null,
+          changePct: null,
+          highPct: null,
+          turnover: null,
+          trend: [],
+          foundAt: "2026-12-04T07:02:00-05:00",
+          ignition: { at: "2026-12-04T07:10:00-05:00", count: 1, kind: null },
+        },
+      ],
+    },
+    regular: {
+      session: "regular",
+      total: 1,
+      ignited: 1,
+      rows: [{ ...MOVER_ROW, turnover: null, trend: [], foundAt: "2026-12-04T09:31:05-05:00", ignition: { at: "2026-12-04T09:44:00-05:00", count: 3, kind: null } }],
+    },
+    post: { session: "post", total: 0, ignited: 0, rows: [] },
+  },
+};
+
+/** KRVX on such a day, with a listing date the database does not know: no turnover and no pre-market prices. */
+export const STOCK_WITHOUT_MINUTE_BARS: StockResponse = {
+  ...STOCK,
+  listedOn: { date: null, precision: "unknown" },
+  quote: {
+    ...QUOTE,
+    tradeDate: "2026-12-04",
+    turnover: null,
+    preMarket: { high: null, low: null, volume: null },
+    asOf: "2026-12-04T20:00:00-05:00",
+  },
+  ignition: { session: "pre", at: "2026-12-04T06:56:00-05:00", count: 3 },
+};
+
+/** Its 1-day chart: no points yet, though the board saw the ignition. */
+export const EMPTY_DAY_CHART_RESPONSE: StockChartResponse = {
+  range: "1d",
+  intraday: true,
+  previousClose: 1.57,
+  points: [],
+  ignition: { at: "2026-12-04T06:56:00-05:00" },
+};

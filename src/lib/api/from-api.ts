@@ -26,11 +26,11 @@ function moverRow(row: v1.MoverRow): v1.MoverRow {
   };
 }
 
-/** GET /movers → the movers page's day. Every board is the response's trading day. */
+/** GET /movers → the movers page's day. The API always sends all three boards; each is the response's trading day. */
 export function moversDayFromApi(body: v1.MoversResponse, generatedAt: number): MoversDay {
   const boards = {} as MoversDay["boards"];
   for (const session of TRADING_SESSIONS) {
-    const board = body.boards[session] ?? { session, total: 0, ignited: 0, rows: [] };
+    const board = body.boards[session];
     boards[session] = { ...board, session, tradeDate: body.tradeDate, rows: board.rows.map(moverRow) };
   }
   return { source: "api", generatedAt, tradeDate: body.tradeDate, asOf: body.asOf, boards };

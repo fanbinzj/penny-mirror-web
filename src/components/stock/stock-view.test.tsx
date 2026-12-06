@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { stockDetailFromApi } from "@/lib/api/from-api";
 import { mockStockComments, mockStockDetail, mockStockSocial } from "@/lib/api/mock/stock";
 import { FEATURES, type Features } from "@/lib/features";
-import { DAY_CHART, STOCK } from "@/test/api-v1-examples";
+import { DAY_CHART, EMPTY_DAY_CHART_RESPONSE, STOCK, STOCK_WITHOUT_MINUTE_BARS } from "@/test/api-v1-examples";
 import { renderWithProviders } from "@/test/render";
 import { StockView } from "./stock-view";
 
@@ -200,6 +200,23 @@ describe("StockView", () => {
     }
     // The splits are all that is left below the chart, so there is nothing to navigate between.
     expect(screen.queryByRole("navigation", { name: "页内导航" })).not.toBeInTheDocument();
+  });
+
+  it("copes with an unknown listing date and a day whose minute bars have not arrived", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-05T15:00:00Z")); // Saturday
+    const now = new Date();
+    const detail = stockDetailFromApi(STOCK_WITHOUT_MINUTE_BARS, EMPTY_DAY_CHART_RESPONSE, {
+      generatedAt: now.getTime(),
+      fallbackTradeDate: "2026-12-04",
+      social: mockStockSocial("KRVX", "zh", now),
+    });
+    renderWithProviders(<StockView detail={detail} />, { locale: "zh" });
+    expect(screen.getByRole("heading", { level: 1, name: "KRVX" })).toBeInTheDocument();
+    expect(screen.getByText(/截至美东 12\/4 20:00/)).toBeInTheDocument();
+    const quote = section("价格走势");
+    expect(quote.getByText("成交额").nextElementSibling).toHaveTextContent("—");
+    expect(quote.getByText("成交量").nextElementSibling).toHaveTextContent("6120万");
   });
 
   it("makes a page for any ticker, in English too", () => {

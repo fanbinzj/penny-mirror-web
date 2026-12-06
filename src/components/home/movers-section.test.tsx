@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { topOfBoards } from "@/lib/api/boards";
 import { moversDayFromApi } from "@/lib/api/from-api";
 import { mockMoversSnapshot } from "@/lib/api/mock/movers";
-import { MOVERS } from "@/test/api-v1-examples";
+import { MOVERS, MOVERS_WITHOUT_MINUTE_BARS } from "@/test/api-v1-examples";
 import { renderWithProviders } from "@/test/render";
 import { MoversSection } from "./movers-section";
 
@@ -98,6 +98,17 @@ describe("MoversSection", () => {
     const first = within(panel("盘中").getByText("KRVX").closest("a")!);
     expect(first.getByText("点火 09:44 ×3")).toBeInTheDocument();
     expect(first.getByText("+57.3%")).toBeInTheDocument();
+  });
+
+  it("shows a day whose minute bars have not arrived, with dashes for what is missing", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-05T15:00:00Z")); // Saturday
+    const snapshot = topOfBoards(moversDayFromApi(MOVERS_WITHOUT_MINUTE_BARS, Date.now()));
+    renderWithProviders(<MoversSection snapshot={snapshot} renderedAt={Date.now()} />, { locale: "zh" });
+    const premarket = within(panel("盘前").getByText("ZNTQ").closest("a")!);
+    expect(premarket.getByText("点火 07:10")).toBeInTheDocument();
+    expect(premarket.getByText("—")).toBeInTheDocument();
+    expect(panel("盘后").getByText("这个时段没有上榜的股票。")).toBeInTheDocument();
   });
 
   it("speaks English", () => {

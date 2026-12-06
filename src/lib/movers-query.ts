@@ -3,6 +3,7 @@
  * (only what differs from the defaults), so a filtered board can be bookmarked or shared.
  */
 import type { MoverRow, MoverStage } from "@/lib/api/types";
+import { isIsoDate } from "@/lib/market/calendar";
 import { TRADING_SESSIONS, type TradingSession } from "@/lib/market/session";
 
 export const PRICE_FILTERS = ["under1", "1to5", "5to20"] as const;
@@ -55,7 +56,7 @@ export function parseMoversQuery(params: URLSearchParams): MoversQuery {
   const page = Number(params.get("page"));
   return {
     session: oneOf(TRADING_SESSIONS, params.get("session")),
-    date: date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null,
+    date: date && isIsoDate(date) ? date : null,
     price: oneOf(PRICE_FILTERS, params.get("price")),
     float: oneOf(FLOAT_FILTERS, params.get("float")),
     rvol: oneOf(RVOL_FILTERS, params.get("rvol")),

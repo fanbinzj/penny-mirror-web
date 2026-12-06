@@ -1,5 +1,6 @@
 import { cacheLife } from "next/cache";
 import type { Locale } from "@/i18n/routing";
+import { isIsoDate } from "@/lib/market/calendar";
 import { apiOrigin, getV1 } from "./backend";
 import { topOfBoards } from "./boards";
 import { moversDayFromApi } from "./from-api";
@@ -22,14 +23,14 @@ export async function getMoversSnapshot(locale: Locale): Promise<MoversSnapshot>
 
 /**
  * Every row of a trading day's boards: the latest day (refreshed about once a minute) when `date`
- * is omitted. Null when that day has no boards.
+ * is omitted. Null when that day has no boards, or `date` is not a real day (the API's 400).
  */
 export async function getMoversDay(locale: Locale, date?: string): Promise<MoversDay | null> {
   "use cache";
   cacheLife("minutes");
+  if (date !== undefined && !isIsoDate(date)) return null;
   const origin = apiOrigin();
   if (!origin) return mockMoversDay(locale, new Date(), date);
-  if (date !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
   const body = await getV1<MoversResponse>(origin, "/movers", { date });
   return body && moversDayFromApi(body, Date.now());
 }

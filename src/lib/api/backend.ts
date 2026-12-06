@@ -16,7 +16,9 @@ const TIMEOUT_MS = 10_000;
 
 /**
  * GETs a version 1 endpoint: "/movers" is {origin}/api/v1/movers. A 404 (no such stock, no boards that
- * day) is null. Any other failure throws, so the readers' caches never keep it as data.
+ * day) is null. Any other failure throws, so the readers' caches never keep it as data. That includes a
+ * 400 (a malformed symbol, date or range): the readers check those the way the API does before they
+ * ask (TICKER_PATTERN, isIsoDate, STOCK_RANGES), so a 400 means the site itself sent something wrong.
  */
 export async function getV1<T>(origin: string, path: string, query: Record<string, string | undefined> = {}): Promise<T | null> {
   const url = new URL(`${origin}/api/v1${path}`);

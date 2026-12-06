@@ -4,8 +4,12 @@
  * file only after it changes, and only to follow it. Section numbers below refer to that document.
  *
  * Conventions (§2): field names are camelCase; prices are USD as stored (the site rounds them for
- * display); percentages are percent (12.5 is +12.5%); volumes are shares and turnover is dollars.
- * A field the database has no value for is null rather than missing.
+ * display); percentages are percent (12.5 is +12.5%); volumes are shares and turnover is dollars,
+ * and volumes, turnover, market caps and share counts are whole numbers. A field the database has
+ * no value for is null rather than missing.
+ *
+ * Until a day's minute bars reach the database (§7), its pre-market prices, its turnover, its trend
+ * lines and its 1-day chart are null or empty; the site shows a dash or says there is no data.
  */
 import type { TradingSession } from "@/lib/market/session";
 
@@ -15,7 +19,7 @@ export type IsoInstant = string;
 /** A trading day: its date in New York, "2026-12-03". */
 export type TradeDate = string;
 
-/** The body of every 400, 404 and 5xx answer. */
+/** The body of every 400 (a malformed parameter), 404 (nothing there) and 5xx answer. */
 export interface ApiError {
   error: string;
 }
@@ -41,6 +45,7 @@ export interface MoversResponse {
   tradeDate: TradeDate;
   /** Where the day's data ends: the end of after-hours trading, 20:00 (17:00 on early-close days). */
   asOf: IsoInstant;
+  /** All three, always: a session nobody made has total 0 and no rows. */
   boards: Record<TradingSession, MoverBoard>;
 }
 
@@ -77,7 +82,11 @@ export interface MoverRow {
   foundAt: IsoInstant;
   /** The session's confirmed ignition: when the first surge started and how many were confirmed. Null if it never ignited. */
   ignition: { at: IsoInstant; count: number; kind: IgnitionKind | null } | null;
-  /** The session cut into 24 slices, each slice's last price, oldest first; empty until the minute bars arrive. */
+  /**
+   * The session cut into 24 slices, each slice's last price, oldest first; a slice without trades keeps
+   * the one before, and slices before the first trade hold previousClose. Empty when the session has
+   * no minute bars, which is the case until they arrive.
+   */
   trend: number[];
   stage: MoverStage | null;
   mark: MoverMark | null;
@@ -100,7 +109,8 @@ export type ListingPrecision = "day" | "year" | "notLaterThan" | "unknown";
 
 /**
  * GET /api/v1/stocks/{symbol} (§5.1). Found by current symbol, then delisted symbol, then former
- * symbol; when a former symbol matched, `symbol` is the current one. 404 when nothing matches.
+ * symbol; when a former symbol matched, `symbol` is the current one. Symbols are case-insensitive;
+ * 400 for a malformed one (the API checks the site's own TICKER_PATTERN), 404 when nothing matches.
  */
 export interface StockResponse {
   symbol: string;
@@ -113,7 +123,8 @@ export interface StockResponse {
   sector: string | null;
   industry: string | null;
   country: string | null;
-  listedOn: { date: TradeDate; precision: ListingPrecision };
+  /** The date is null when the precision is "unknown". */
+  listedOn: { date: TradeDate | null; precision: ListingPrecision };
   delistedOn: TradeDate | null;
   /** The latest close's market cap. */
   marketCap: number | null;
@@ -204,7 +215,8 @@ export interface DailyPoint {
 
 /**
  * GET /api/v1/stocks/{symbol}/chart?range=1d|5d|1m|6m|1y|all (§5.2). Split-adjusted, continuous prices.
- * Minute bars exist only for stocks and days the board watched; without them `points` is empty.
+ * Without `range` the chart is 1d; any other value is a 400. Minute bars exist only for stocks and
+ * days the board watched; without them `points` is empty.
  */
 export type StockChartResponse =
   | {
