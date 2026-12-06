@@ -111,6 +111,13 @@ export type ListingPrecision = "day" | "year" | "notLaterThan" | "unknown";
  * GET /api/v1/stocks/{symbol} (§5.1). Found by current symbol, then delisted symbol, then former
  * symbol; when a former symbol matched, `symbol` is the current one. Symbols are case-insensitive;
  * 400 for a malformed one (the API checks the site's own TICKER_PATTERN), 404 when nothing matches.
+ *
+ * The share basis: prices and volumes in `quote`, `week52`, `avgVolume30d`, `sharesOutstanding` and the
+ * chart (§5.2) count shares as they stood on the stock's latest trading day (`quote.tradeDate`). A split
+ * that takes effect after that day is left out, even when the database has already applied it, so until
+ * it takes effect the page shows the prices actually traded, as the boards do; once the bars of its day
+ * arrive, the whole history moves to the new shares. Changes, turnover, relative volume and market cap
+ * do not depend on it.
  */
 export interface StockResponse {
   symbol: string;
@@ -133,7 +140,7 @@ export interface StockResponse {
   sharesOutstanding: number | null;
   /** Average Nasdaq volume over the last 30 trading days; null with fewer than 10. */
   avgVolume30d: number | null;
-  /** Split-adjusted low and high over the last 52 weeks; `since` is the earliest day used (daily bars start on 2026-10-12). */
+  /** Low and high over the last 52 weeks, on the share basis above; `since` is the earliest day used (daily bars start on 2026-10-12). */
   week52: { low: number; high: number; since: TradeDate } | null;
   /** Not in the database yet: always null in version 1. */
   float: number | null;
@@ -149,7 +156,7 @@ export interface StockResponse {
   corporateActions: CorporateAction[];
 }
 
-/** The latest trading day, after the close (version 1 has no intraday prices). Prices are split-adjusted. */
+/** The latest trading day, after the close (version 1 has no intraday prices), on that day's share basis (see StockResponse). */
 export interface StockQuote {
   tradeDate: TradeDate;
   /** The close. */
@@ -214,7 +221,8 @@ export interface DailyPoint {
 }
 
 /**
- * GET /api/v1/stocks/{symbol}/chart?range=1d|5d|1m|6m|1y|all (§5.2). Split-adjusted, continuous prices.
+ * GET /api/v1/stocks/{symbol}/chart?range=1d|5d|1m|6m|1y|all (§5.2). Continuous prices on the share
+ * basis of the stock's latest trading day, as on the stock page (see StockResponse).
  * Without `range` the chart is 1d; any other value is a 400. Minute bars exist only for stocks and
  * days the board watched; without them `points` is empty.
  */
