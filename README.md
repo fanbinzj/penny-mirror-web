@@ -1,6 +1,6 @@
 # penny-mirror-web
 
-The 妖镜 (Penny Mirror) website: US small-cap movers and stock pages for Chinese-speaking retail investors. Version 1 is the movers board alone; the up-or-down polls, replay, stats tools and discussion are built but switched off (see [Version 1](#version-1)). The data comes from the website API in [`penny_mirror_backend`](https://github.com/fanbinzj/penny_mirror_backend), specified in its [`docs/api.md`](https://github.com/fanbinzj/penny_mirror_backend/blob/develop/docs/api.md); until that API is running, the site runs on sample data (see [Data source](#data-source)).
+The 妖镜 (Penny Mirror) website: US small-cap movers and stock pages for Chinese-speaking retail investors. Version 1 is the movers board alone; the up-or-down polls, replay, stats tools and discussion are built but switched off (see [Version 1](#version-1)). The data comes from the website API in [`penny_mirror_backend`](https://github.com/fanbinzj/penny_mirror_backend), specified in its [`docs/api.md`](https://github.com/fanbinzj/penny_mirror_backend/blob/develop/docs/api.md); without it, the site runs on sample data (see [Data source](#data-source)). On the Mac Studio the site runs all the time against that API (see [Keep it running on the Studio](#keep-it-running-on-the-studio)).
 
 Stack: Next.js 16 (App Router, Cache Components) · React 19 · TypeScript · Tailwind CSS 4 · shadcn/ui (Base UI) · TanStack Table / Query · TradingView Lightweight Charts · next-intl · Vitest + Testing Library · Playwright.
 
@@ -46,7 +46,40 @@ npm run build
 npm start            # or: npm start -- -p 8080
 ```
 
-`-b develop` checks out the branch the site is built on; the default branch, `main`, holds only the first commit for now. In a clone that is already on `main`, run `git switch develop`. `npm start` listens on every network interface, so other devices reach it at `http://<that machine's IP>:3000` (the machine's firewall must allow it). The end-to-end tests drive the installed Google Chrome; without it, run `npx playwright install chrome` first.
+`-b develop` checks out the branch the site is built on; the default branch, `main`, holds only the first commit for now. In a clone that is already on `main`, run `git switch develop`. `npm start` listens on every network interface, so other devices reach it at `http://<that machine's IP>:3000` (the machine's firewall must allow it). That includes the machine's IPv6 addresses, which can be public; `npm start -- -H 0.0.0.0` keeps it to IPv4. The end-to-end tests drive the installed Google Chrome; without it, run `npx playwright install chrome` first.
+
+## Keep it running on the Studio
+
+On the Mac Studio, launchd keeps the site running (issue #4) as `com.quant.pennymirror.web`:
+
+- It starts when the user logs in, and again within 10 seconds whenever it stops.
+- It serves a production build of `origin/develop` that reads the website API at `http://localhost:8080`. The API runs the same way, as `com.quant.pennymirror.api` (see the backend's README).
+- It listens on port 3000 on IPv4 only: devices on the local network open `http://<the Studio's IP>:3000`, while the Mac's IPv6 addresses, which can be public, do not reach it.
+
+Install it, or redeploy after `develop` changes, with the same command:
+
+```sh
+./deploy/deploy.sh
+```
+
+It:
+
+1. Exports `origin/develop` into a new folder under `~/Library/Application Support/penny-mirror-web/releases/` and runs `npm ci` and `npm run build` there with `PENNY_API_URL`. The API has to be running, since the build prerenders pages from it. The site keeps serving the build before meanwhile, and the service does not depend on which branch this checkout is on.
+2. If another server holds port 3000 (an `npm start` run by hand, say), says so and waits for it to be stopped.
+3. Installs `deploy/launchd/com.quant.pennymirror.web.plist` in `~/Library/LaunchAgents/` the first time, or when the plist changed; otherwise restarts the site on the new build.
+4. Waits for the site to answer. If the new build does not answer, the site goes back to the build before.
+
+The port and `PENNY_API_URL` are set in the plist, and the build reads them from there. The script does not run the tests: run them before merging into `develop`.
+
+| To | Run |
+| --- | --- |
+| Read the log | `tail -f ~/Library/Logs/penny-mirror/web.log` |
+| See its state | `launchctl print gui/$(id -u)/com.quant.pennymirror.web \| grep -E 'state =\|pid ='` |
+| See the running version | `cat ~/Library/Application\ Support/penny-mirror-web/deployed.txt` |
+| Restart it | `launchctl kickstart -k gui/$(id -u)/com.quant.pennymirror.web` |
+| Uninstall it (the log stays) | `./deploy/uninstall.sh` |
+
+While it runs, port 3000 is taken: `npm run dev` moves to the next free port (it prints which), and the end-to-end tests use port 3100 anyway.
 
 ## Pages
 
@@ -80,6 +113,7 @@ src/lib/features.ts          which sections are switched on (version 1: the move
 src/lib/market/              US market sessions, trading days, NYSE holidays, movers board layout
 src/proxy.ts                 next-intl locale routing
 e2e/                         Playwright tests
+deploy/                      the Studio's always-on site: deploy.sh, uninstall.sh, launchd/ (the LaunchAgent)
 ```
 
 ## Conventions

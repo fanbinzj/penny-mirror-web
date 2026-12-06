@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Keeps the website running on the Studio (web issue #4): launchd starts it when the user logs in, and again within
+  ThrottleInterval seconds whenever it stops. It serves the production build of origin/develop that deploy/deploy.sh
+  made (current/ points at it), reading the website API at PENNY_API_URL, which the API's own LaunchAgent
+  (com.quant.pennymirror.api) keeps running.
+  It listens on PORT on IPv4 only (hostname 0.0.0.0): devices on the LAN reach it, while the Mac's IPv6 addresses,
+  which can be public, do not.
+  deploy/deploy.sh fills in @HOME@ and @NODE@, installs this file in ~/Library/LaunchAgents, and builds with the same
+  PENNY_API_URL. The README lists the commands to install, remove, read the log and redeploy.
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.quant.pennymirror.web</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/sh</string>
+        <string>-c</string>
+        <string>echo "$(date '+%Y-%m-%d %H:%M:%S') starting the site"; exec "@NODE@" node_modules/next/dist/bin/next start --hostname 0.0.0.0</string>
+    </array>
+    <key>WorkingDirectory</key>
+    <string>@HOME@/Library/Application Support/penny-mirror-web/current</string>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PENNY_API_URL</key>
+        <string>http://localhost:8080</string>
+        <key>PORT</key>
+        <string>3000</string>
+    </dict>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>ThrottleInterval</key>
+    <integer>10</integer>
+    <key>StandardOutPath</key>
+    <string>@HOME@/Library/Logs/penny-mirror/web.log</string>
+    <key>StandardErrorPath</key>
+    <string>@HOME@/Library/Logs/penny-mirror/web.log</string>
+</dict>
+</plist>
