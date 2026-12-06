@@ -182,8 +182,11 @@ export interface StockIgnition extends v1.StockIgnition {
 export type StockChart = v1.StockChartResponse;
 export type StockChartPoint = v1.IntradayPoint | v1.DailyPoint;
 
-/** SEC forms the news list labels; null marks an ordinary news story. */
-export type FilingForm = "8-K" | "10-Q" | "424B5" | "S-1" | "S-3";
+/**
+ * SEC forms the news list labels; null marks an ordinary news story. 6-K, F-1 and F-3 are the
+ * foreign-issuer forms the database also keeps (web #5).
+ */
+export type FilingForm = "8-K" | "6-K" | "10-Q" | "424B5" | "S-1" | "S-3" | "F-1" | "F-3";
 
 export interface StockNewsItem {
   id: string;

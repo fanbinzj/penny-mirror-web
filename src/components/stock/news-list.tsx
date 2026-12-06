@@ -8,7 +8,8 @@ import { formatMonthDay } from "@/lib/format";
 import { etWallClock, formatEtClock } from "@/lib/market/session";
 
 const SHOWN = 5;
-const OFFERING_FORMS: ReadonlySet<FilingForm> = new Set(["424B5", "S-1", "S-3"]);
+/** Forms that register or sell new shares, labelled 增发; the others (8-K, 6-K, 10-Q) show the form alone. */
+const OFFERING_FORMS: ReadonlySet<FilingForm> = new Set(["424B5", "S-1", "S-3", "F-1", "F-3"]);
 
 /** 新闻与公告: news and SEC filings, newest first; today's items show the time, older ones the date. */
 export function NewsList({ news, tradeDate }: { news: StockNewsItem[]; tradeDate: string }) {
