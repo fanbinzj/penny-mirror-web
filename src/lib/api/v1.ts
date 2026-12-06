@@ -3,10 +3,11 @@
  * docs/api.md (confirmed by the user on 2026-12-05). That document owns these shapes; change this
  * file only after it changes, and only to follow it. Section numbers below refer to that document.
  *
- * Conventions (§2): field names are camelCase; prices are USD as stored (the site rounds them for
- * display); percentages are percent (12.5 is +12.5%); volumes are shares and turnover is dollars,
- * and volumes, turnover, market caps and share counts are whole numbers. A field the database has
- * no value for is null rather than missing.
+ * Conventions (§2): field names are camelCase; prices are USD rounded to 4 decimals, the smallest US
+ * tick (the site rounds them further for display); percentages are percent (12.5 is +12.5%) and,
+ * like relative volume, are not rounded; volumes are shares and turnover is dollars, and volumes,
+ * turnover, market caps and share counts are whole numbers. A field the database has no value for
+ * is null rather than missing.
  *
  * Until a day's minute bars reach the database (§7), its pre-market prices, its turnover, its trend
  * lines and its 1-day chart are null or empty; the site shows a dash or says there is no data.

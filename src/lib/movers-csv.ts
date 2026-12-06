@@ -14,8 +14,17 @@ export interface MoversCsvLabels {
 }
 
 /**
- * A board as CSV: raw numbers (percentages as numbers, amounts in shares and dollars) so a spreadsheet
- * can work with them, and New York clock times. A value the data does not have is an empty cell.
+ * The API leaves percentages and relative volume unrounded (docs/api.md §2), so they arrive with up to
+ * 18 decimals; two are plenty for a spreadsheet, and more than the page shows.
+ */
+function twoDecimals(value: number | null): number | null {
+  return value === null ? null : Math.round(value * 100) / 100;
+}
+
+/**
+ * A board as CSV: plain numbers (percentages as numbers, amounts in shares and dollars) so a spreadsheet
+ * can work with them, and New York clock times. Prices are as the API sends them (4 decimals at most);
+ * percentages and relative volume are rounded to 2. A value the data does not have is an empty cell.
  */
 export function moversCsv(rows: readonly MoverRow[], labels: MoversCsvLabels): string {
   const header = [
@@ -45,9 +54,9 @@ export function moversCsv(rows: readonly MoverRow[], labels: MoversCsvLabels): s
       row.symbol,
       row.name,
       row.price,
-      row.changePct,
-      row.highPct,
-      row.relativeVolume,
+      twoDecimals(row.changePct),
+      twoDecimals(row.highPct),
+      twoDecimals(row.relativeVolume),
       row.volume,
       row.turnover,
       row.float,
