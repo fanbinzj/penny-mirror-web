@@ -1,17 +1,35 @@
 import { expect, test } from "@playwright/test";
+import { FEATURES } from "../src/lib/features";
 import { watchConsole } from "./console";
 
-test("the home page renders every section without console errors", async ({ page }) => {
+/** The home page's sections after the movers, by element id, and whether each is switched on. */
+const SECTIONS = [
+  { id: "votes", on: FEATURES.polls },
+  { id: "replay", on: FEATURES.replay },
+  { id: "history", on: FEATURES.onThisDay },
+  { id: "ai-stats", on: FEATURES.statsLab },
+  { id: "ai-strategy", on: FEATURES.strategy },
+];
+
+test("the home page renders without console errors", async ({ page }) => {
   const problems = watchConsole(page);
   await page.goto("/");
   await expect(page).toHaveTitle("妖镜");
   await expect(page.getByRole("heading", { level: 1, name: "异动榜" })).toBeVisible();
-  for (const name of ["猜涨跌", "模拟复盘", "历史上的今天", "统计实验室", "AI 自建策略"]) {
-    await expect(page.getByRole("heading", { level: 2, name })).toBeVisible();
-  }
   await expect(page.getByRole("contentinfo")).toContainText("不构成任何投资建议");
   await page.waitForLoadState("networkidle");
   expect(problems).toEqual([]);
+});
+
+test("the home page shows the movers and only the sections switched on, in both languages", async ({ page }) => {
+  for (const path of ["/", "/en"]) {
+    await page.goto(path);
+    await expect(page.locator("#movers")).toBeVisible();
+    for (const { id, on } of SECTIONS) {
+      await expect(page.locator(`#${id}`), `section #${id} on ${path}`).toHaveCount(on ? 1 : 0);
+      await expect(page.getByRole("banner").locator(`a[href$="#${id}"]`), `link to #${id} on ${path}`).toHaveCount(on ? 1 : 0);
+    }
+  }
 });
 
 test("the movers board follows the US Eastern clock", async ({ page }) => {
@@ -77,6 +95,7 @@ test("theme and up/down colours apply at once and survive a reload", async ({ pa
 });
 
 test("a vote is counted and can be changed", async ({ page }) => {
+  test.skip(!FEATURES.polls, "the polls are switched off (src/lib/features.ts)");
   await page.goto("/");
   const poll = page.locator("#votes li").filter({ hasText: "KRVX" });
   await poll.getByRole("button", { name: "看涨" }).click();
@@ -87,6 +106,7 @@ test("a vote is counted and can be changed", async ({ page }) => {
 });
 
 test("rebuilding a strategy calls the strategy API", async ({ page }) => {
+  test.skip(!FEATURES.strategy, "the AI strategy is switched off (src/lib/features.ts)");
   await page.goto("/");
   const response = page.waitForResponse((r) => r.url().endsWith("/api/strategy") && r.request().method() === "POST");
   await page.getByRole("button", { name: "重新生成" }).click();

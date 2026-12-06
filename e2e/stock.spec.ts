@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { FEATURES } from "../src/lib/features";
 import { TUESDAY_MORNING, watchConsole } from "./console";
 
 test("a stock page draws its chart and switches ranges", async ({ page }) => {
@@ -15,16 +16,34 @@ test("a stock page draws its chart and switches ranges", async ({ page }) => {
   expect(problems).toEqual([]);
 });
 
-test("votes and the watchlist are remembered, and shared with the home page", async ({ page }) => {
+test("the vote and the discussion show only while switched on, in both languages", async ({ page }) => {
+  for (const [path, vote, discussion] of [
+    ["/stock/KRVX", "猜涨跌", "讨论"],
+    ["/en/stock/KRVX", "Up or down", "Discussion"],
+  ]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1, name: "KRVX" })).toBeVisible();
+    await expect(page.getByRole("region", { name: vote, exact: true }), `${vote} on ${path}`).toHaveCount(FEATURES.polls ? 1 : 0);
+    await expect(page.getByRole("region", { name: discussion, exact: true }), `${discussion} on ${path}`).toHaveCount(FEATURES.discussion ? 1 : 0);
+  }
+});
+
+test("the watchlist is remembered", async ({ page }) => {
+  await page.goto("/stock/KRVX");
+  await page.getByRole("button", { name: "加自选" }).click();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "已自选" })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("votes are remembered, and shared with the home page", async ({ page }) => {
+  test.skip(!FEATURES.polls, "the polls are switched off (src/lib/features.ts)");
   await page.goto("/stock/KRVX");
   const vote = page.getByRole("region", { name: "猜涨跌" });
   await vote.getByRole("button", { name: "看涨" }).click();
   await expect(vote).toContainText("你选了 看涨");
-  await page.getByRole("button", { name: "加自选" }).click();
 
   await page.reload();
   await expect(vote).toContainText("你选了 看涨");
-  await expect(page.getByRole("button", { name: "已自选" })).toHaveAttribute("aria-pressed", "true");
 
   await page.goto("/");
   const poll = page.locator("#votes li").filter({ hasText: "KRVX" });
@@ -32,6 +51,7 @@ test("votes and the watchlist are remembered, and shared with the home page", as
 });
 
 test("the discussion loads more comments", async ({ page }) => {
+  test.skip(!FEATURES.discussion, "the discussion is switched off (src/lib/features.ts)");
   await page.goto("/stock/KRVX");
   const discussion = page.getByRole("region", { name: "讨论" });
   await expect(discussion.getByRole("article")).toHaveCount(4);

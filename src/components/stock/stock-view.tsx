@@ -1,5 +1,6 @@
 import { useTranslations } from "next-intl";
 import type { StockDetail } from "@/lib/api/types";
+import { FEATURES, type Features } from "@/lib/features";
 import { CorporateActionsTable, EarningsTable } from "./stock-tables";
 import { Discussion } from "./discussion";
 import { NewsList } from "./news-list";
@@ -17,12 +18,15 @@ const SECTION = "scroll-mt-6";
 /**
  * 个股页: price and chart, news and filings, splits, earnings and discussion, with votes and risk data
  * alongside. Sections the data does not have are left out: the API has no news, earnings, dilution or
- * peers yet, and a stock that never made the boards has no quote.
+ * peers yet, and a stock that never made the boards has no quote. Version 1 also leaves out the
+ * discussion and the vote (`features`, from src/lib/features.ts).
  */
-export function StockView({ detail }: { detail: StockDetail }) {
+export function StockView({ detail, features = FEATURES }: { detail: StockDetail; features?: Features }) {
   const t = useTranslations("Stock");
   const { profile, quote, news, earnings, dilution, peers } = detail;
-  const sections = STOCK_SECTIONS.filter((id) => (id === "news" ? news : id === "earnings" ? earnings : true));
+  const sections = STOCK_SECTIONS.filter((id) =>
+    id === "news" ? news : id === "earnings" ? earnings : id === "discussion" ? features.discussion : true,
+  );
 
   return (
     <main className="mx-auto w-full max-w-[1448px] flex-1 px-6 pt-5 pb-6">
@@ -34,17 +38,20 @@ export function StockView({ detail }: { detail: StockDetail }) {
             {quote ? <QuoteGrid quote={quote} float={profile.float} /> : null}
           </section>
 
-          <div className="flex flex-col">
-            <SectionNav sections={sections} commentCount={detail.comments.total} />
-            {news ? (
-              <section id="news" aria-labelledby="news-heading" className={SECTION}>
-                <h2 id="news-heading" className="sr-only">
-                  {t("sections.news")}
-                </h2>
-                <NewsList news={news} tradeDate={detail.tradeDate} />
-              </section>
-            ) : null}
-          </div>
+          {/* A page with one section (the splits, as the API's stocks have now) needs no section navigation. */}
+          {sections.length > 1 ? (
+            <div className="flex flex-col">
+              <SectionNav sections={sections} commentCount={detail.comments.total} />
+              {news ? (
+                <section id="news" aria-labelledby="news-heading" className={SECTION}>
+                  <h2 id="news-heading" className="sr-only">
+                    {t("sections.news")}
+                  </h2>
+                  <NewsList news={news} tradeDate={detail.tradeDate} />
+                </section>
+              ) : null}
+            </div>
+          ) : null}
 
           <section id="splits" aria-labelledby="splits-heading" className={SECTION}>
             <h2 id="splits-heading" className="mb-3 text-xl font-bold">
@@ -59,18 +66,20 @@ export function StockView({ detail }: { detail: StockDetail }) {
             </section>
           ) : null}
 
-          <section id="discussion" aria-labelledby="discussion-heading" className={SECTION}>
-            <Discussion
-              symbol={profile.symbol}
-              initial={detail.comments}
-              generatedAt={detail.generatedAt}
-              headingId="discussion-heading"
-            />
-          </section>
+          {features.discussion ? (
+            <section id="discussion" aria-labelledby="discussion-heading" className={SECTION}>
+              <Discussion
+                symbol={profile.symbol}
+                initial={detail.comments}
+                generatedAt={detail.generatedAt}
+                headingId="discussion-heading"
+              />
+            </section>
+          ) : null}
         </div>
 
         <aside className="flex min-w-0 flex-[1_1_320px] flex-col gap-8">
-          {quote ? <StockVote symbol={profile.symbol} price={quote.price} poll={detail.poll} /> : null}
+          {features.polls && quote ? <StockVote symbol={profile.symbol} price={quote.price} poll={detail.poll} /> : null}
           <KeyStats profile={profile} price={quote?.price ?? null} tradeDate={detail.tradeDate} />
           {dilution ? <DilutionRadar dilution={dilution} /> : null}
           {peers ? <PeerMovers peers={peers} /> : null}

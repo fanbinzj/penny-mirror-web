@@ -1,6 +1,6 @@
 # penny-mirror-web
 
-The 妖镜 (Penny Mirror) website: US small-cap movers, stock pages, up-or-down polls, replays and stats tools for Chinese-speaking retail investors. The data comes from the website API in [`penny_mirror_backend`](https://github.com/fanbinzj/penny_mirror_backend), specified in its [`docs/api.md`](https://github.com/fanbinzj/penny_mirror_backend/blob/develop/docs/api.md); until that API is running, the site runs on sample data (see [Data source](#data-source)).
+The 妖镜 (Penny Mirror) website: US small-cap movers and stock pages for Chinese-speaking retail investors. Version 1 is the movers board alone; the up-or-down polls, replay, stats tools and discussion are built but switched off (see [Version 1](#version-1)). The data comes from the website API in [`penny_mirror_backend`](https://github.com/fanbinzj/penny_mirror_backend), specified in its [`docs/api.md`](https://github.com/fanbinzj/penny_mirror_backend/blob/develop/docs/api.md); until that API is running, the site runs on sample data (see [Data source](#data-source)).
 
 Stack: Next.js 16 (App Router, Cache Components) · React 19 · TypeScript · Tailwind CSS 4 · shadcn/ui (Base UI) · TanStack Table / Query · TradingView Lightweight Charts · next-intl · Vitest + Testing Library · Playwright.
 
@@ -24,7 +24,7 @@ PENNY_API_URL=http://localhost:8080 npm run build
 PENNY_API_URL=http://localhost:8080 npm start
 ```
 
-Set it for the build as well as for `npm start`: the build prerenders pages (and picks the stock pages to build ahead of time) from it, and the server keeps refreshing them from it about once a minute. Only the site's server calls the API; the browser never does. Version 1 of the API has the movers boards of past trading days (the latest finished day stands in for live boards, shown as that day's final boards), stock profiles with the latest day's quote, corporate actions and charts. What it does not have yet stays sample data: on the stock page the poll and the discussion; on the home page the polls, replay, on this day, stats lab and AI strategy. Sections with no data at all (news, earnings, dilution radar, sector movers) are left off the stock page, and numbers the API sends as `null` show as "—".
+Set it for the build as well as for `npm start`: the build prerenders pages (and picks the stock pages to build ahead of time) from it, and the server keeps refreshing them from it about once a minute. Only the site's server calls the API; the browser never does. Version 1 of the API has the movers boards of past trading days (the latest finished day stands in for live boards, shown as that day's final boards), stock profiles with the latest day's quote, corporate actions and charts. The sections switched off for version 1 have no API yet and show sample data when switched on. Sections with no data at all (news, earnings, dilution radar, sector movers) are left off the stock page, and numbers the API sends as `null` show as "—".
 
 | Script | What it does |
 | --- | --- |
@@ -52,11 +52,15 @@ npm start            # or: npm start -- -p 8080
 
 | Route | What it is |
 | --- | --- |
-| `/` | Home: the three movers boards (top ten each, with headlines), polls, replay, on this day, stats lab, AI strategy |
+| `/` | Home: the three movers boards (top ten each, with headlines); switched off for version 1: polls, replay, on this day, stats lab, AI strategy |
 | `/movers` | The full 异动榜: every stock on a session's board, with filters (price, float, relative volume, stage), sorting, paging, CSV export and the earlier trading days that have boards. The view lives in the URL (`?session=pre&stage=continuing&sort=price.desc&page=2&date=2026-11-30`) |
-| `/stock/KRVX` | A stock page: price and chart (1D–All), news and SEC filings, splits, reverse splits, new symbols and names, earnings and cash runway, discussion, up-or-down poll, key data, dilution radar, sector movers. A former symbol redirects to the current one |
+| `/stock/KRVX` | A stock page: price and chart (1D–All), news and SEC filings, splits, reverse splits, new symbols and names, earnings and cash runway, key data, dilution radar, sector movers; switched off for version 1: discussion, up-or-down poll. A former symbol redirects to the current one |
 
 English lives under `/en` (`/en/movers`, `/en/stock/KRVX`). Stock pages for the day's top movers are built ahead of time; any other ticker renders on its first visit and is cached after that.
+
+### Version 1
+
+Version 1 (the user's decision of 2026-12-06, issue #2) shows the movers board alone: the home page's boards, `/movers` and stock pages. The other sections keep their code, sample data and tests but are switched off in `src/lib/features.ts`; turning one on there brings it back, with its link in the main navigation. The end-to-end tests follow the switches, and the unit tests switch the sections on where they test them.
 
 ## Layout
 
@@ -72,6 +76,7 @@ src/components/ui/           shadcn/ui components, adjusted to the design (pill 
 src/lib/api/                 data access: v1.ts (the API's types, per docs/api.md), types.ts (what pages read),
                              backend.ts (PENNY_API_URL, fetch), from-api.ts (API answers → page data),
                              server readers (movers.ts, stock.ts, …), browser client, mock/
+src/lib/features.ts          which sections are switched on (version 1: the movers board alone)
 src/lib/market/              US market sessions, trading days, NYSE holidays, movers board layout
 src/proxy.ts                 next-intl locale routing
 e2e/                         Playwright tests

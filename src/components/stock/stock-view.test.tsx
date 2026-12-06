@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { stockDetailFromApi } from "@/lib/api/from-api";
 import { mockStockComments, mockStockDetail, mockStockSocial } from "@/lib/api/mock/stock";
+import { FEATURES, type Features } from "@/lib/features";
 import { DAY_CHART, STOCK } from "@/test/api-v1-examples";
 import { renderWithProviders } from "@/test/render";
 import { StockView } from "./stock-view";
@@ -21,16 +22,22 @@ vi.stubGlobal(
 
 const TUESDAY_MORNING = "2026-12-01T15:42:00Z"; // 10:42 ET
 
+/** The vote and the discussion switched on, as they will be after version 1. */
+const WITH_SOCIAL: Features = { ...FEATURES, polls: true, discussion: true };
+
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
-function renderStock(symbol: string, { at = TUESDAY_MORNING, locale = "zh" }: { at?: string; locale?: "zh" | "en" } = {}) {
+function renderStock(
+  symbol: string,
+  { at = TUESDAY_MORNING, locale = "zh", features }: { at?: string; locale?: "zh" | "en"; features?: Features } = {},
+) {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(at));
   const detail = mockStockDetail(symbol, locale, new Date())!;
-  renderWithProviders(<StockView detail={detail} />, { locale });
+  renderWithProviders(<StockView detail={detail} features={features} />, { locale });
   return detail;
 }
 
@@ -96,9 +103,15 @@ describe("StockView", () => {
     expect(within(earnings.getAllByRole("row")[2]).getByText("约 7 个月")).not.toHaveClass("text-warn");
   });
 
+  it("leaves the discussion and the vote out of version 1", () => {
+    renderStock("KRVX");
+    expect(screen.getByRole("navigation", { name: "页内导航" })).toHaveTextContent(/^新闻与公告合股与改名财报$/);
+    for (const name of ["讨论", "猜涨跌"]) expect(screen.queryByRole("region", { name })).not.toBeInTheDocument();
+  });
+
   it("takes an up-or-down pick, shows the split, and lets the reader change it", async () => {
     const user = userEvent.setup();
-    renderStock("KRVX");
+    renderStock("KRVX", { features: WITH_SOCIAL });
     const vote = section("猜涨跌");
     expect(vote.getByText("1,204 人参与")).toBeInTheDocument();
     expect(vote.queryByText(/看涨 \d+%/)).not.toBeInTheDocument();
@@ -134,7 +147,7 @@ describe("StockView", () => {
 
   it("pages through the discussion and keeps posting for signed-in readers", async () => {
     const user = userEvent.setup();
-    const detail = renderStock("KRVX");
+    const detail = renderStock("KRVX", { features: WITH_SOCIAL });
     const next = mockStockComments("KRVX", "zh", "latest", detail.comments.nextCursor, new Date());
     const fetchMock = vi.fn(async () => Response.json(next));
     vi.stubGlobal("fetch", fetchMock);
@@ -180,13 +193,15 @@ describe("StockView", () => {
     expect(splits.getByText("合股 1 : 20")).toBeInTheDocument();
     expect(splits.getByText("改代码 XAAA → KRVX")).toBeInTheDocument();
 
-    for (const name of ["新闻与公告", "财报", "稀释雷达", "同板块异动"]) expect(screen.queryByRole("region", { name })).not.toBeInTheDocument();
-    expect(screen.getByRole("navigation", { name: "页内导航" })).toHaveTextContent(`合股与改名讨论${detail.comments.total}`);
-    expect(section("猜涨跌").getByText("1,204 人参与")).toBeInTheDocument();
+    for (const name of ["新闻与公告", "财报", "稀释雷达", "同板块异动", "讨论", "猜涨跌"]) {
+      expect(screen.queryByRole("region", { name })).not.toBeInTheDocument();
+    }
+    // The splits are all that is left below the chart, so there is nothing to navigate between.
+    expect(screen.queryByRole("navigation", { name: "页内导航" })).not.toBeInTheDocument();
   });
 
   it("makes a page for any ticker, in English too", () => {
-    const detail = renderStock("QBTX", { locale: "en" });
+    const detail = renderStock("QBTX", { locale: "en", features: WITH_SOCIAL });
     expect(screen.getByRole("heading", { level: 1, name: "QBTX" })).toBeInTheDocument();
     expect(screen.getByText(detail.profile.name)).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "On this page" })).toHaveTextContent(`Discussion${detail.comments.total}`);
