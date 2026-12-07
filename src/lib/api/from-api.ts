@@ -3,8 +3,9 @@
  * switch on checked, since a later version of the API may send values this site does not know yet.
  */
 import type { Locale } from "@/i18n/routing";
+import { filingItem } from "@/lib/filings";
 import { TRADING_SESSIONS } from "@/lib/market/session";
-import type { MoversDay, StockChart, StockDetail, StockNewsItem } from "./types";
+import type { MoversDay, NewsDetail, StockChart, StockDetail, StockNewsItem } from "./types";
 import type * as v1 from "./v1";
 
 const STAGES = ["gapOpen", "continuing", "platform", "weakening", "secondWave", "notIgnited"] as const satisfies readonly v1.MoverStage[];
@@ -93,7 +94,32 @@ export function stockDetailFromApi(
   };
 }
 
-/** A news item as the news list shows it: the Chinese title (English until translated), or the English one on the English pages. */
-function newsItem({ id, publishedAt, title, titleEn, form, source }: v1.StockNewsItem, locale: Locale): StockNewsItem {
-  return { id, publishedAt, title: locale === "en" ? titleEn : title, form, source };
+/**
+ * A news item as the news list shows it: the Chinese title (English until translated), or the English
+ * one on the English pages. From an API before §5.4 (2026-12-07), an item has no link and nothing to open.
+ */
+function newsItem({ id, publishedAt, title, titleEn, form, source, url, hasExcerpt }: v1.StockNewsItem, locale: Locale): StockNewsItem {
+  return { id, publishedAt, title: locale === "en" ? titleEn : title, form, source, url: url ?? null, hasExcerpt: hasExcerpt === true };
+}
+
+/** The longest start of a text the API sends (§5.4). */
+const EXCERPT_LIMIT = 2000;
+
+/**
+ * A news item's detail for the page (§5.4): the Chinese pages read the translation of the start of the
+ * text while there is one, and the English otherwise; the English pages read the English.
+ *
+ * §5.4 says a start of 2,000 characters was cut there. The database also drops the space a cut can
+ * leave at the end, so one of 1,999 characters was usually cut too, mid-sentence: it gets the
+ * ellipsis as well (asked in penny_mirror_backend #37).
+ */
+export function newsDetailFromApi({ id, filingItems, excerpt, excerptZh }: v1.NewsDetailResponse, locale: Locale): NewsDetail {
+  const translated = locale === "zh" && excerptZh ? excerptZh : null;
+  return {
+    id,
+    filingItems: filingItems?.length ? filingItems.map((line) => filingItem(line, locale)) : null,
+    excerpt: excerpt
+      ? { text: translated ?? excerpt, language: translated ? "zh" : "en", truncated: excerpt.length >= EXCERPT_LIMIT - 1 }
+      : null,
+  };
 }

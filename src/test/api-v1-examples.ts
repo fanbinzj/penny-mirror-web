@@ -7,6 +7,7 @@ import type {
   MoverRow,
   MoversDatesResponse,
   MoversResponse,
+  NewsDetailResponse,
   StockChartResponse,
   StockNewsResponse,
   StockQuote,
@@ -198,7 +199,7 @@ export const MONTH_CHART: StockChartResponse = {
   ignition: null,
 };
 
-/** §5.3's example: a Dow Jones story and an 8-K, plus an amended S-1. */
+/** §5.3's example: a Dow Jones story with its title alone and an 8-K, plus an amended S-1 without its text yet. */
 export const NEWS: StockNewsResponse = {
   items: [
     {
@@ -208,6 +209,8 @@ export const NEWS: StockNewsResponse = {
       titleEn: "Kravix: KRV-201 Phase 2 interim data meets primary endpoint",
       form: null,
       source: "Dow Jones",
+      url: null,
+      hasExcerpt: false,
     },
     {
       id: "sec-0001193125-26-123456",
@@ -216,6 +219,8 @@ export const NEWS: StockNewsResponse = {
       titleEn: "8-K: Results of Operations and Financial Condition; Other Events",
       form: "8-K",
       source: "SEC EDGAR",
+      url: "https://www.sec.gov/Archives/edgar/data/1234567/000119312526123456/0001193125-26-123456-index.htm",
+      hasExcerpt: true,
     },
     {
       id: "sec-0001193125-26-120001",
@@ -224,6 +229,26 @@ export const NEWS: StockNewsResponse = {
       titleEn: "S-1/A: Registration statement amendment",
       form: "S-1/A",
       source: "SEC EDGAR",
+      url: "https://www.sec.gov/Archives/edgar/data/1234567/000119312526120001/0001193125-26-120001-index.htm",
+      hasExcerpt: false,
     },
   ],
+};
+
+/** §5.4's example: an 8-K's detail, its text not translated yet. */
+export const NEWS_DETAIL: NewsDetailResponse = {
+  id: "sec-0001193125-26-123456",
+  publishedAt: "2026-12-03T06:40:00-05:00",
+  title: "8-K：签订重大协议；其他事项",
+  titleEn: "8-K: Entry into a Material Definitive Agreement; Other Events",
+  form: "8-K",
+  source: "SEC EDGAR",
+  url: "https://www.sec.gov/Archives/edgar/data/1234567/000119312526123456/0001193125-26-123456-index.htm",
+  filingItems: [
+    "Item 1.01: Entry into a Material Definitive Agreement",
+    "Item 8.01: Other Events",
+    "Item 9.01: Financial Statements and Exhibits",
+  ],
+  excerpt: "On December 3, 2026, the Company entered into a securities purchase agreement with ...",
+  excerptZh: null,
 };

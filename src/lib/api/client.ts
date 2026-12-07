@@ -4,6 +4,7 @@ import type {
   CommentSort,
   MoversDay,
   MoversSnapshot,
+  NewsDetail,
   StockChart,
   StockCommentsPage,
   StockRange,
@@ -29,6 +30,13 @@ export async function fetchMoversDay(locale: Locale, date: string | null): Promi
 
 export async function fetchStockChart(locale: Locale, symbol: string, range: StockRange): Promise<StockChart> {
   return readJson(await fetch(`/api/stock/${encodeURIComponent(symbol)}/chart?${new URLSearchParams({ locale, range })}`));
+}
+
+/** What more a news item has to read; null when the item is no longer there. */
+export async function fetchNewsDetail(locale: Locale, id: string): Promise<NewsDetail | null> {
+  const response = await fetch(`/api/news/${encodeURIComponent(id)}?${new URLSearchParams({ locale })}`);
+  if (response.status === 404) return null;
+  return readJson(response);
 }
 
 export async function fetchStockComments(

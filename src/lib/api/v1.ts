@@ -97,7 +97,9 @@ export interface MoverRow {
    * The stock's news that trading day (§4.2), in Chinese: the database's one-line summary of the day if
    * there is one, otherwise the day's latest headline, in Chinese when translated and in English when
    * not; null without news. The day runs from 20:00 the trading day before to 20:00 (New York). All
-   * three sessions' rows carry the same item.
+   * three sessions' rows carry the same item. Rarely it is the English line (the same as `newsEn`) even
+   * with a score: the database prefers it when the amounts in the Chinese summary do not match the
+   * English (2026-12-07). Titles too: one whose amounts do not match stays English.
    */
   news: string | null;
   /** The same item in English. */
@@ -282,6 +284,10 @@ export interface StockNewsResponse {
   items: StockNewsItem[];
 }
 
+/**
+ * An item can be opened (GET /api/v1/news/{id}, NewsDetailResponse) when it has a `url` or `hasExcerpt`
+ * is true; one with neither is a title alone, and the detail has nothing more.
+ */
 export interface StockNewsItem {
   /** Stable: "dj-" and the story number, or "sec-" and the accession number. */
   id: string;
@@ -294,6 +300,46 @@ export interface StockNewsItem {
   form: string | null;
   /** "Dow Jones" or "SEC EDGAR". */
   source: string;
+  /**
+   * The original: for every SEC filing, the filing's index page on EDGAR, which opens each of its
+   * documents. Null for a Dow Jones story, which has no public address.
+   */
+  url: string | null;
+  /** Whether the database has the start of the item's text (NewsDetailResponse's `excerpt`). */
+  hasExcerpt: boolean;
+}
+
+/**
+ * GET /api/v1/news/{id} (§5.4): one item of a stock's news (StockNewsItem's `id`) with what more there
+ * is to read. 404 for no such item, or for a story the board does not count as news. Not cached.
+ */
+export interface NewsDetailResponse {
+  id: string;
+  publishedAt: IsoInstant;
+  title: string;
+  titleEn: string;
+  form: string | null;
+  source: string;
+  url: string | null;
+  /**
+   * All of an 8-K's items, routine ones (9.01) included, in English as EDGAR lists them: "Item 2.02:
+   * Results of Operations and Financial Condition". Only for "8-K" and "8-K/A"; null for the others.
+   */
+  filingItems: string[] | null;
+  /**
+   * The start of the text, in English: plain text in one paragraph, its line breaks and repeated spaces
+   * removed, at most 2,000 characters and cut there, maybe mid-sentence. The website ends one that
+   * reaches 2,000 with an ellipsis. Null when the database has none: SEC filings have it for 6-Ks,
+   * 8-Ks with a non-routine item and the offerings (from the first EX-99 exhibit, usually the press
+   * release, else the main document; a few seconds after the filing arrives), Dow Jones stories hardly
+   * ever yet (§8).
+   */
+  excerpt: string | null;
+  /**
+   * `excerpt` in Chinese once the database has translated it (penny_mirror_db #19); null until then.
+   * The Chinese pages show it, and `excerpt` while it is null; the English pages show `excerpt`.
+   */
+  excerptZh: string | null;
 }
 
 /**

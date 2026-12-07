@@ -53,6 +53,44 @@ test("TradingView is credited in the footer, not on the chart, in both languages
   }
 });
 
+test("a news item opens in place, and an SEC filing links to its original, in both languages", async ({ page }) => {
+  const problems = watchConsole(page);
+  await page.goto("/stock/KRVX");
+  const news = page.getByRole("region", { name: "新闻与公告" });
+
+  // An 8-K opens to its items and the start of its text, translated.
+  const deal = news.getByRole("button", { name: "Kravix 与 AI 制药公司达成联合开发协议" });
+  const detail = page.waitForResponse((r) => r.url().includes("/api/news/KRVX-n0"));
+  await deal.click();
+  expect((await detail).ok()).toBe(true);
+  await expect(deal).toHaveAttribute("aria-expanded", "true");
+  await expect(news.getByText("8-K 事项")).toBeVisible();
+  await expect(news.getByText("签订重大协议")).toBeVisible();
+  await expect(news.getByText("正文开头（译自英文原文）")).toBeVisible();
+  await expect(news.getByText(/^附件 99\.1 Kravix Therapeutics 宣布/)).toBeVisible();
+
+  // A story with its title alone does not open; a filing's original opens in a new window.
+  await expect(news.getByRole("button", { name: /KRV-201/ })).toHaveCount(0);
+  await expect(news.getByText(/KRV-201 二期临床中期数据/)).toBeVisible();
+  const original = news.getByRole("link", { name: /^查看原文/ }).first();
+  await expect(original).toHaveAttribute("target", "_blank");
+  await expect(original).toHaveAttribute("href", /^https:\/\/www\.sec\.gov\//);
+
+  // The offering is in English until it is translated, and cut off.
+  await news.getByRole("button", { name: /450 万美元注册直接发行/ }).click();
+  await expect(news.getByText("正文开头（英文原文，还没有中文译文）")).toBeVisible();
+  await expect(news.getByRole("link", { name: /^到 EDGAR 看全文/ })).toBeVisible();
+
+  await page.goto("/en/stock/KRVX");
+  const english = page.getByRole("region", { name: "News & filings" });
+  await english.getByRole("button", { name: "Kravix agrees to co-develop drugs with an AI biotech" }).click();
+  await expect(english.getByText("8-K items")).toBeVisible();
+  await expect(english.getByText("Entry into a Material Definitive Agreement")).toBeVisible();
+  await expect(english.getByText("Beginning of the text", { exact: true })).toBeVisible();
+  await expect(english.getByText(/^Exhibit 99\.1 Kravix Therapeutics Announces/)).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
 test("the vote, the discussion and the watchlist show only while switched on, in both languages", async ({ page }) => {
   for (const [path, vote, discussion, watch] of [
     ["/stock/KRVX", "猜涨跌", "讨论", "加自选"],

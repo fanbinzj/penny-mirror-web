@@ -338,7 +338,17 @@
       "offeringForm": "{form} 增发",
       "showAll": "查看全部新闻与 SEC 文件 →",
       "showLess": "收起",
-      "empty": "暂无新闻。"
+      "empty": "暂无新闻。",
+      "viewFiling": "查看原文",
+      "newWindow": "（在新窗口打开）",
+      "detailLoading": "正在加载…",
+      "detailFailed": "详情加载失败，请稍后再试。",
+      "noDetail": "这条没有更多内容。",
+      "filingItems": "8-K 事项",
+      "excerpt": "正文开头",
+      "excerptTranslated": "正文开头（译自英文原文）",
+      "excerptUntranslated": "正文开头（英文原文，还没有中文译文）",
+      "readOn": "到 EDGAR 看全文"
     },
     "splits": {
       "date": "生效日",

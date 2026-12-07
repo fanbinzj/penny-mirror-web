@@ -8,13 +8,14 @@ import {
   MOVERS,
   MOVERS_WITHOUT_MINUTE_BARS,
   NEWS,
+  NEWS_DETAIL,
   QUOTE,
   STOCK,
   STOCK_WITHOUT_MINUTE_BARS,
 } from "@/test/api-v1-examples";
-import { EMPTY_DAY_CHART, moversDayFromApi, stockDetailFromApi } from "./from-api";
+import { EMPTY_DAY_CHART, moversDayFromApi, newsDetailFromApi, stockDetailFromApi } from "./from-api";
 import { mockStockSocial } from "./mock/stock";
-import type { MoversResponse, StockResponse } from "./v1";
+import type { MoversResponse, StockNewsResponse, StockResponse } from "./v1";
 
 const social = mockStockSocial("KRVX", "zh", new Date("2026-12-04T15:00:00Z"));
 const context = { generatedAt: 1, fallbackTradeDate: "2026-12-04", social };
@@ -123,5 +124,59 @@ describe("stockDetailFromApi", () => {
     );
     expect(stockDetailFromApi(STOCK, DAY_CHART, { ...context, news: { items: [] } }).news).toEqual([]);
     expect(stockDetailFromApi(STOCK, DAY_CHART, context).news).toBeUndefined();
+  });
+
+  it("keeps each news item's link and whether it has the start of its text, and gives neither for an API from before them", () => {
+    expect(stockDetailFromApi(STOCK, DAY_CHART, { ...context, news: NEWS }).news?.map((item) => [item.url !== null, item.hasExcerpt])).toEqual([
+      [false, false],
+      [true, true],
+      [true, false],
+    ]);
+    const older: StockNewsResponse = {
+      items: NEWS.items.map((item) => {
+        const copy: Partial<typeof item> = { ...item };
+        delete copy.url;
+        delete copy.hasExcerpt;
+        return copy as typeof item;
+      }),
+    };
+    expect(stockDetailFromApi(STOCK, DAY_CHART, { ...context, news: older }).news?.map((item) => [item.url, item.hasExcerpt])).toEqual([
+      [null, false],
+      [null, false],
+      [null, false],
+    ]);
+  });
+});
+
+describe("newsDetailFromApi", () => {
+  it("lists an 8-K's items with their Chinese names on the Chinese pages, and the English start of the text until it is translated", () => {
+    expect(newsDetailFromApi(NEWS_DETAIL, "zh")).toEqual({
+      id: "sec-0001193125-26-123456",
+      filingItems: [
+        { number: "1.01", title: "签订重大协议" },
+        { number: "8.01", title: "其他事项" },
+        { number: "9.01", title: "财务报表和附件" },
+      ],
+      excerpt: { text: "On December 3, 2026, the Company entered into a securities purchase agreement with ...", language: "en", truncated: false },
+    });
+  });
+
+  it("shows the translation on the Chinese pages once there is one, and the English on the English pages", () => {
+    const translated = { ...NEWS_DETAIL, excerptZh: "2026年12月3日，公司与……签订了证券购买协议……" };
+    expect(newsDetailFromApi(translated, "zh").excerpt).toEqual({ text: "2026年12月3日，公司与……签订了证券购买协议……", language: "zh", truncated: false });
+    const english = newsDetailFromApi(translated, "en");
+    expect(english.excerpt).toEqual({ text: NEWS_DETAIL.excerpt, language: "en", truncated: false });
+    expect(english.filingItems?.[0]).toEqual({ number: "1.01", title: "Entry into a Material Definitive Agreement" });
+  });
+
+  it("marks a start cut at the limit, or one short of it where the cut left a space, and its translation too", () => {
+    const cut = (length: number) => newsDetailFromApi({ ...NEWS_DETAIL, excerpt: "x".repeat(length), excerptZh: "译文" }, "zh").excerpt?.truncated;
+    expect([cut(2000), cut(1999), cut(1998), cut(40)]).toEqual([true, true, false, false]);
+  });
+
+  it("has nothing to add for an item without items or text", () => {
+    const story = { ...NEWS_DETAIL, form: null, filingItems: null, excerpt: null, excerptZh: null };
+    expect(newsDetailFromApi(story, "zh")).toEqual({ id: NEWS_DETAIL.id, filingItems: null, excerpt: null });
+    expect(newsDetailFromApi({ ...story, filingItems: [], excerpt: "" }, "en")).toEqual({ id: NEWS_DETAIL.id, filingItems: null, excerpt: null });
   });
 });

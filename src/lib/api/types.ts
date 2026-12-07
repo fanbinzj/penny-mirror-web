@@ -3,6 +3,7 @@
  * penny_mirror_backend's docs/api.md); the few fields the site adds are marked as such. Everything else
  * (polls, replays, stats, strategies, on this day, comments) has no API yet and comes from ./mock.
  */
+import type { Locale } from "@/i18n/routing";
 import type { TradingSession } from "@/lib/market/session";
 import type * as v1 from "./v1";
 
@@ -191,6 +192,34 @@ export interface StockNewsItem {
   /** The SEC form as the API sends it, "8-K/A" for an amendment; null for an ordinary news story. */
   form: string | null;
   source: string;
+  /** The original, on EDGAR for an SEC filing; null for a news story, which has no public address. */
+  url: string | null;
+  /** Whether there is a start of the text to read (NewsDetail's `excerpt`). */
+  hasExcerpt: boolean;
+}
+
+/** What more a news item has to read, when the reader opens it (GET /api/news/{id}). */
+export interface NewsDetail {
+  id: string;
+  /** An 8-K's items, routine ones included; null for any other item. */
+  filingItems: FilingItem[] | null;
+  excerpt: NewsExcerpt | null;
+}
+
+export interface FilingItem {
+  /** "2.02"; null when EDGAR's line carries no number. */
+  number: string | null;
+  /** In Chinese on the Chinese pages when it is one of Form 8-K's items, else as EDGAR writes it. */
+  title: string;
+}
+
+/** The start of an item's text. */
+export interface NewsExcerpt {
+  text: string;
+  /** The page's language, or English while there is no translation. */
+  language: Locale;
+  /** Cut off at the API's limit, maybe mid-sentence: the page ends it with an ellipsis. */
+  truncated: boolean;
 }
 
 export interface EarningsQuarter {

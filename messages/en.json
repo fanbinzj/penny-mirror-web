@@ -338,7 +338,17 @@
       "offeringForm": "{form} offering",
       "showAll": "All news and SEC filings →",
       "showLess": "Show less",
-      "empty": "No news yet."
+      "empty": "No news yet.",
+      "viewFiling": "View filing",
+      "newWindow": "(opens in a new window)",
+      "detailLoading": "Loading…",
+      "detailFailed": "Could not load the details. Please try again later.",
+      "noDetail": "There is nothing more to read for this item.",
+      "filingItems": "8-K items",
+      "excerpt": "Beginning of the text",
+      "excerptTranslated": "Beginning of the text (translated)",
+      "excerptUntranslated": "Beginning of the text (in English, not translated yet)",
+      "readOn": "Read the rest on EDGAR"
     },
     "splits": {
       "date": "Effective",

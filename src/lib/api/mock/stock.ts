@@ -5,6 +5,7 @@
  * Replace with the backend API once it exists.
  */
 import type { Locale } from "@/i18n/routing";
+import { isCurrentReport } from "@/lib/filings";
 import { addDays, previousTradingDay, tradingDaysUntil } from "@/lib/market/calendar";
 import {
   etInstant,
@@ -35,6 +36,7 @@ import type {
   StockPoll,
   StockRange,
 } from "../types";
+import type { NewsDetailResponse } from "../v1";
 import { normalizeTicker } from "@/lib/tickers";
 import { topTickers } from "../boards";
 import { companyFor, sectorGroup, sectorName, type Company } from "./companies";
@@ -439,12 +441,49 @@ interface Featured {
   dilution: StockDilution;
   poll: StockPoll;
   commentTotal: number;
-  /** [clock "HH:mm" today, or a date], form, source key, title. */
-  news: readonly (readonly [string, FilingForm | null, SourceKey, Text])[];
+  /** [clock "HH:mm" today, or a date], form, source key, title, what more there is to read. */
+  news: readonly (readonly [string, FilingForm | null, SourceKey, Text, StoryDetail?])[];
   comments: readonly (readonly [Stance, number, number, number, Text])[];
 }
 
 type SourceKey = "sec" | "wire" | "editors";
+
+/**
+ * What more a sample story has to read (§5.4): an 8-K's items as EDGAR lists them, and the start of its
+ * text in English with its translation (null while untranslated). "{company}" and "{symbol}" stand for
+ * the stock's.
+ */
+interface StoryDetail {
+  items?: readonly string[];
+  excerpt?: { en: string; zh: string | null };
+}
+
+/** The start of a registered direct offering's prospectus supplement: longer than the API's limit, so it arrives cut. */
+const PROSPECTUS_START = (shares: string, price: string, exercise: string) =>
+  [
+    `PROSPECTUS SUPPLEMENT (To Prospectus dated March 3, 2026) {company} ${shares} Shares of Common Stock.`,
+    `We are offering ${shares} shares of our common stock, par value $0.0001 per share, directly to certain institutional investors at an offering price of $${price} per share, pursuant to this prospectus supplement and the accompanying prospectus and a securities purchase agreement dated the date of this prospectus supplement.`,
+    `In a concurrent private placement, we are also selling to the same investors unregistered warrants to purchase up to ${shares} shares of our common stock at an exercise price of $${exercise} per share. The warrants will be exercisable immediately upon issuance and will expire five years from the date of issuance.`,
+    "The warrants and the shares issuable upon their exercise are not being registered under the Securities Act of 1933, as amended, pursuant to the registration statement of which this prospectus supplement and the accompanying prospectus form a part, and are not being offered pursuant to this prospectus supplement.",
+    'Our common stock is listed on the Nasdaq Capital Market under the symbol "{symbol}".',
+    "As of the date of this prospectus supplement, the aggregate market value of our outstanding common stock held by non-affiliates is less than $75 million, and we are therefore subject to the offering limits in General Instruction I.B.6 of Form S-3.",
+    "We have retained a placement agent to act as our exclusive placement agent in connection with this offering. The placement agent is not purchasing or selling any of the securities offered by this prospectus supplement and is not required to arrange the purchase or sale of any specific number or dollar amount of securities.",
+    "We have agreed to pay the placement agent a cash fee equal to 7.0% of the aggregate gross proceeds raised in this offering and to reimburse certain of its expenses.",
+    "We expect to deliver the shares being offered pursuant to this prospectus supplement on or about the second trading day after the date of this prospectus supplement, subject to the satisfaction of customary closing conditions.",
+    'Investing in our securities involves a high degree of risk. See "Risk Factors" beginning on page S-6 of this prospectus supplement and in the documents incorporated by reference into this prospectus supplement and the accompanying prospectus.',
+    "Neither the Securities and Exchange Commission nor any state securities commission has approved or disapproved of these securities or determined if this prospectus supplement or the accompanying prospectus is truthful or complete. Any representation to the contrary is a criminal offense.",
+  ].join(" ");
+
+const ITEM = {
+  agreement: "Item 1.01: Entry into a Material Definitive Agreement",
+  officers:
+    "Item 5.02: Departure of Directors or Certain Officers; Election of Directors; Appointment of Certain Officers; Compensatory Arrangements of Certain Officers",
+  charter: "Item 5.03: Amendments to Articles of Incorporation or Bylaws; Change in Fiscal Year",
+  vote: "Item 5.07: Submission of Matters to a Vote of Security Holders",
+  fd: "Item 7.01: Regulation FD Disclosure",
+  other: "Item 8.01: Other Events",
+  exhibits: "Item 9.01: Financial Statements and Exhibits",
+} as const;
 
 const SOURCES: Record<SourceKey, Text> = {
   sec: { zh: "SEC EDGAR", en: "SEC EDGAR" },
@@ -480,14 +519,44 @@ const FEATURED: Record<string, Featured> = {
     poll: { bulls: 819, bears: 385, yesterday: { upSharePct: 68, actualPct: -12.4 } },
     commentTotal: 326,
     news: [
-      ["06:45", "8-K", "sec", { zh: "Kravix 与 AI 制药公司达成联合开发协议", en: "Kravix agrees to co-develop drugs with an AI biotech" }],
+      [
+        "06:45",
+        "8-K",
+        "sec",
+        { zh: "Kravix 与 AI 制药公司达成联合开发协议", en: "Kravix agrees to co-develop drugs with an AI biotech" },
+        {
+          items: [ITEM.agreement, ITEM.fd, ITEM.exhibits],
+          excerpt: {
+            en: 'Exhibit 99.1 Kravix Therapeutics Announces Co-Development Agreement with an AI Drug Discovery Company for Fibrotic Disease. Kravix will contribute its KRV fibrosis platform, and its partner will apply generative chemistry models to design small-molecule candidates against three targets chosen by a joint steering committee. Kravix receives an upfront payment of $3.0 million and is eligible for up to $42 million in development and regulatory milestones, plus tiered royalties on net sales. "Pairing our biology with a design engine lets us move from target to candidate in months rather than years," said the Chief Executive Officer of Kravix. The companies expect to nominate the first development candidate in the second half of 2027.',
+            zh: "附件 99.1 Kravix Therapeutics 宣布与一家 AI 药物发现公司就纤维化疾病达成联合开发协议。Kravix 提供 KRV 纤维化平台，合作方用生成式化学模型，针对联合指导委员会选定的三个靶点设计小分子候选药物。Kravix 获得 300 万美元首付款，并有资格获得最多 4,200 万美元的开发和监管里程碑付款，以及按净销售额分级计算的特许权使用费。Kravix 首席执行官表示：“我们的生物学加上设计引擎，能把从靶点到候选药物的时间从几年缩短到几个月。”两家公司预计在 2027 年下半年提名首个开发候选药物。",
+          },
+        },
+      ],
       ["06:52", null, "wire", { zh: "Kravix：KRV-201 二期临床中期数据达到主要终点", en: "Kravix: KRV-201 phase 2 interim data meet the primary endpoint" }],
       ["2026-10-30", null, "editors", { zh: "Kravix 1:20 合股生效后首周走势回顾", en: "Kravix's first week after its 1:20 reverse split" }],
-      ["2026-10-24", "424B5", "sec", { zh: "Kravix 提交 450 万美元注册直接发行招股补充文件", en: "Kravix files a prospectus supplement for a $4.5 million registered direct offering" }],
-      ["2026-10-21", "8-K", "sec", { zh: "股东大会批准反向拆股授权", en: "Shareholders approve a reverse split authorization" }],
+      [
+        "2026-10-24",
+        "424B5",
+        "sec",
+        { zh: "Kravix 提交 450 万美元注册直接发行招股补充文件", en: "Kravix files a prospectus supplement for a $4.5 million registered direct offering" },
+        { excerpt: { en: PROSPECTUS_START("2,500,000", "1.80", "1.95"), zh: null } },
+      ],
+      ["2026-10-21", "8-K", "sec", { zh: "股东大会批准反向拆股授权", en: "Shareholders approve a reverse split authorization" }, { items: [ITEM.vote] }],
       ["2026-09-30", "S-3", "sec", { zh: "提交 S-3 货架注册，额度 5,000 万美元", en: "Files a $50 million S-3 shelf registration" }],
       ["2026-11-13", "10-Q", "sec", { zh: "提交 2026 年第三季度 10-Q：现金 920 万美元", en: "Files its Q3 2026 10-Q: $9.2 million in cash" }],
-      ["2025-06-12", "8-K", "sec", { zh: "公司更名为 Kravix Therapeutics，代码由 ORVB 改为 KRVX", en: "Renamed Kravix Therapeutics; ticker changes from ORVB to KRVX" }],
+      [
+        "2025-06-12",
+        "8-K",
+        "sec",
+        { zh: "公司更名为 Kravix Therapeutics，代码由 ORVB 改为 KRVX", en: "Renamed Kravix Therapeutics; ticker changes from ORVB to KRVX" },
+        {
+          items: [ITEM.charter, ITEM.other, ITEM.exhibits],
+          excerpt: {
+            en: 'Exhibit 99.1 Orvalyn Biosciences Becomes Kravix Therapeutics. The company amended its certificate of incorporation to change its name to Kravix Therapeutics, Inc., effective June 12, 2025. Its common stock will begin trading on the Nasdaq Capital Market under the new ticker symbol "KRVX" at the opening of trading on June 12, 2025, replacing "ORVB". The CUSIP number of the common stock will change; stockholders need not take any action. The new name reflects the company\'s focus on fibrotic disease.',
+            zh: "附件 99.1 Orvalyn Biosciences 更名为 Kravix Therapeutics。公司修改了公司注册证书，自 2025 年 6 月 12 日起更名为 Kravix Therapeutics, Inc.。公司普通股将于 2025 年 6 月 12 日开盘起在纳斯达克资本市场以新代码“KRVX”交易，取代“ORVB”。普通股的 CUSIP 编号随之变更，股东无需采取任何行动。新名称体现了公司对纤维化疾病的专注。",
+          },
+        },
+      ],
     ],
     // stance, minutes ago, accuracy %, likes, text
     comments: [
@@ -501,15 +570,62 @@ const FEATURED: Record<string, Featured> = {
 
 // ── Generated stock pages ───────────────────────────────────────────────────
 
-const GENERIC_STORIES: readonly (readonly [FilingForm | null, SourceKey, Text])[] = [
+const GENERIC_STORIES: readonly (readonly [FilingForm | null, SourceKey, Text, StoryDetail?])[] = [
   ["10-Q", "sec", { zh: "提交季度报告 10-Q", en: "Files its quarterly report (10-Q)" }],
-  ["8-K", "sec", { zh: "8-K：董事会成员变动", en: "8-K: board of directors changes" }],
+  [
+    "8-K",
+    "sec",
+    { zh: "8-K：董事会成员变动", en: "8-K: board of directors changes" },
+    {
+      items: [ITEM.officers, ITEM.exhibits],
+      excerpt: {
+        en: "Exhibit 99.1 {company} Announces Board Changes. The board of directors appointed two new independent directors, effective immediately, and accepted the resignation of a director who had served since the company's initial public offering. The new directors bring experience in capital markets and product commercialization and will join the audit committee. Following the changes, the board consists of seven directors, five of whom are independent.",
+        zh: "附件 99.1 {company} 宣布董事会变动。董事会任命两名新的独立董事，即日生效，并接受了一名自公司首次公开发行起任职的董事辞职。两位新董事在资本市场和产品商业化方面经验丰富，将加入审计委员会。变动后董事会共有七名董事，其中五名为独立董事。",
+      },
+    },
+  ],
   [null, "wire", { zh: "公司将参加年度小盘股投资者大会", en: "The company will present at an annual small-cap investor conference" }],
-  ["S-3", "sec", { zh: "提交 S-3 货架注册", en: "Files an S-3 shelf registration" }],
+  [
+    "S-3",
+    "sec",
+    { zh: "提交 S-3 货架注册", en: "Files an S-3 shelf registration" },
+    {
+      excerpt: {
+        en: 'The information in this prospectus is not complete and may be changed. {company} may offer and sell from time to time, in one or more offerings, any combination of the common stock, preferred stock, debt securities, warrants and units described in this prospectus. Our common stock is listed on the Nasdaq Capital Market under the symbol "{symbol}". Investing in our securities involves a high degree of risk.',
+        zh: null,
+      },
+    },
+  ],
   [null, "editors", { zh: "近期走势回顾：成交量明显放大", en: "Recent trading: volume has picked up sharply" }],
-  ["8-K", "sec", { zh: "8-K：签订新的商业合作协议", en: "8-K: enters a new commercial agreement" }],
-  ["424B5", "sec", { zh: "提交招股补充文件，拟增发普通股", en: "Files a prospectus supplement to sell common stock" }],
-  [null, "wire", { zh: "公司发布致股东信，介绍新一年计划", en: "Letter to shareholders outlines the year ahead" }],
+  [
+    "8-K",
+    "sec",
+    { zh: "8-K：签订新的商业合作协议", en: "8-K: enters a new commercial agreement" },
+    {
+      items: [ITEM.agreement, ITEM.exhibits],
+      excerpt: {
+        en: "Exhibit 99.1 {company} Signs Multi-Year Supply and Distribution Agreement. Under the agreement, a national distributor will carry the company's products across its network of more than 1,200 locations for an initial term of three years, with automatic one-year renewals. The agreement includes minimum annual purchase commitments beginning in the second quarter of 2027. Management expects the agreement to contribute to revenue growth next year.",
+        zh: null,
+      },
+    },
+  ],
+  [
+    "424B5",
+    "sec",
+    { zh: "提交招股补充文件，拟增发普通股", en: "Files a prospectus supplement to sell common stock" },
+    { excerpt: { en: PROSPECTUS_START("4,000,000", "1.25", "1.40"), zh: null } },
+  ],
+  [
+    null,
+    "wire",
+    { zh: "公司发布致股东信，介绍新一年计划", en: "Letter to shareholders outlines the year ahead" },
+    {
+      excerpt: {
+        en: "{company} Issues Letter to Shareholders. In the letter, the Chief Executive Officer reviews the past year's progress, including a key product milestone and lower quarterly operating expenses, and sets out three priorities for the year ahead: expanding commercial partnerships, strengthening the balance sheet and advancing the product pipeline. The company will host a virtual shareholder update next month.",
+        zh: "{company} 发布致股东信。首席执行官在信中回顾了过去一年的进展，包括一项关键产品里程碑和季度运营开支的下降，并提出新一年的三项重点：扩大商业合作、改善资产负债表、推进产品管线。公司将于下月举办线上股东交流会。",
+      },
+    },
+  ],
 ];
 
 const GENERIC_COMMENTS: readonly (readonly [Stance, Text])[] = [
@@ -572,9 +688,9 @@ function generatedFeatured(symbol: string, plan: DayPlan, tradeDate: string): Fe
 
   const stories = [...GENERIC_STORIES].sort(() => random.next() - 0.5).slice(0, random.int(3, 6));
   let date = tradeDate;
-  const news: Featured["news"] = stories.map(([form, source, title]) => {
+  const news: Featured["news"] = stories.map(([form, source, title, detail]) => {
     date = addDays(date, -random.int(3, 40));
-    return [date, form, source, title] as const;
+    return [date, form, source, title, detail] as const;
   });
   const commentTotal = random.int(6, 140);
   return {
@@ -597,13 +713,34 @@ function generatedFeatured(symbol: string, plan: DayPlan, tradeDate: string): Fe
 
 // ── Assembling the page ─────────────────────────────────────────────────────
 
-function newsItems(symbol: string, featured: Featured, tradeDate: string, locale: Locale, boardHeadline: { text: string; minute: number } | null): StockNewsItem[] {
-  const items: StockNewsItem[] = featured.news.map(([when, form, source, title], i) => ({
+/** A sample filing's original: the companies are fictional, so this searches EDGAR for the name, and finds nothing. */
+const edgarSearch = (company: Company) => `https://www.sec.gov/edgar/search/#/q=${encodeURIComponent(`"${company.name}"`)}`;
+
+/** The most of a text's start the API sends (§5.4). */
+const EXCERPT_LIMIT = 2000;
+
+/** A story's text as the database keeps its start: the stock's name filled in, cut at the limit, the space a cut leaves dropped. */
+const excerptOf = (text: string, company: Company) => {
+  const filled = text.replaceAll("{company}", company.name).replaceAll("{symbol}", company.symbol);
+  return filled.length > EXCERPT_LIMIT ? filled.slice(0, EXCERPT_LIMIT).trimEnd() : filled;
+};
+
+function newsItems(
+  symbol: string,
+  company: Company,
+  featured: Featured,
+  tradeDate: string,
+  locale: Locale,
+  boardHeadline: { text: string; minute: number } | null,
+): StockNewsItem[] {
+  const items: StockNewsItem[] = featured.news.map(([when, form, source, title, detail], i) => ({
     id: `${symbol}-n${i}`,
     publishedAt: (when.includes(":") ? etInstant(tradeDate, minutesOf(when)) : etInstant(when, 8 * 60)).toISOString(),
     title: title[locale],
     form,
     source: SOURCES[source][locale],
+    url: source === "sec" ? edgarSearch(company) : null,
+    hasExcerpt: detail?.excerpt !== undefined,
   }));
   // A generated page leads with the headline that put the stock on today's board.
   if (boardHeadline && !(symbol in FEATURED)) {
@@ -613,6 +750,8 @@ function newsItems(symbol: string, featured: Featured, tradeDate: string, locale
       title: boardHeadline.text,
       form: null,
       source: SOURCES.wire[locale],
+      url: null,
+      hasExcerpt: false,
     });
   }
   return items.sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
@@ -792,7 +931,7 @@ export function mockStockDetail(rawSymbol: string, locale: Locale, now: Date): S
     formerSymbols: featured.formerSymbols,
     corporateActions: featured.corporateActions,
     chart,
-    news: newsItems(symbol, featured, tradeDate, locale, boardRow ? { text: boardRow.news, minute: plan.ignition?.minute ?? etMinutes(boardRow.foundAt) } : null),
+    news: newsItems(symbol, company, featured, tradeDate, locale, boardRow ? { text: boardRow.news, minute: plan.ignition?.minute ?? etMinutes(boardRow.foundAt) } : null),
     earnings: featured.earnings,
     dilution: featured.dilution,
     peers: peersOf(symbol, company, locale, now),
@@ -802,6 +941,30 @@ export function mockStockDetail(rawSymbol: string, locale: Locale, now: Date): S
 }
 
 /** The up-or-down poll and the discussion's first page: sample data even when the page reads the API, which has neither yet. */
+/** A sample news item's detail (§5.4) as the API sends it; null for an id no sample page lists. */
+export function mockNewsDetail(id: string, now: Date): NewsDetailResponse | null {
+  const match = /^(.+)-(?:n(\d+)|board)$/.exec(id);
+  const symbol = match ? normalizeTicker(match[1]) : null;
+  if (!match || !symbol) return null;
+  const [zh, en] = (["zh", "en"] as const).map((locale) => mockStockDetail(symbol, locale, now)?.news?.find((item) => item.id === id));
+  if (!zh || !en) return null;
+  const day = stockDay(symbol, "zh", now);
+  const featured = FEATURED[symbol] ?? generatedFeatured(symbol, day.plan, day.tradeDate);
+  const detail = match[2] === undefined ? undefined : featured.news[Number(match[2])]?.[4];
+  return {
+    id,
+    publishedAt: zh.publishedAt,
+    title: zh.title,
+    titleEn: en.title,
+    form: zh.form,
+    source: en.source,
+    url: zh.url,
+    filingItems: isCurrentReport(zh.form) ? [...(detail?.items ?? [])] : null,
+    excerpt: detail?.excerpt ? excerptOf(detail.excerpt.en, day.company) : null,
+    excerptZh: detail?.excerpt?.zh ? excerptOf(detail.excerpt.zh, day.company) : null,
+  };
+}
+
 export function mockStockSocial(rawSymbol: string, locale: Locale, now: Date): Pick<StockDetail, "poll" | "comments"> {
   const symbol = normalizeTicker(rawSymbol) ?? rawSymbol;
   const day = stockDay(symbol, locale, now);

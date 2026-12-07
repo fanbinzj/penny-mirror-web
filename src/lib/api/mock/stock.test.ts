@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { etWallClock } from "@/lib/market/session";
 import { STOCK_RANGES, type StockChart } from "../types";
-import { featuredTickers, mockStockChart, mockStockComments, mockStockDetail, mockStockSocial } from "./stock";
+import { featuredTickers, mockNewsDetail, mockStockChart, mockStockComments, mockStockDetail, mockStockSocial } from "./stock";
 
 const TUESDAY_MORNING = new Date("2026-12-01T15:42:00Z"); // 10:42 ET, data as of 10:27
 const minuteOfDay = (iso: string) => etWallClock(new Date(iso)).minutes;
@@ -130,5 +130,32 @@ describe("mockStockSocial", () => {
   it("is the stock page's poll and first page of discussion", () => {
     const { poll, comments } = mockStockDetail("KRVX", "zh", TUESDAY_MORNING)!;
     expect(mockStockSocial("KRVX", "zh", TUESDAY_MORNING)).toEqual({ poll, comments });
+  });
+});
+
+describe("mockNewsDetail", () => {
+  it("gives what the news list promises: the start of the text where it says so, and an 8-K's items", () => {
+    for (const symbol of ["KRVX", "QBTX", "ZNTQ", "MLTX"]) {
+      for (const item of mockStockDetail(symbol, "zh", TUESDAY_MORNING)?.news ?? []) {
+        const detail = mockNewsDetail(item.id, TUESDAY_MORNING);
+        expect(detail, item.id).toMatchObject({ id: item.id, title: item.title, form: item.form, url: item.url });
+        expect(detail?.excerpt !== null, item.id).toBe(item.hasExcerpt);
+        if (item.form === "8-K") expect(detail?.filingItems?.length, item.id).toBeGreaterThan(0);
+        else expect(detail?.filingItems, item.id).toBeNull();
+        // The text arrives the way the database keeps it: at most 2,000 characters.
+        expect(detail?.excerpt?.length ?? 0).toBeLessThanOrEqual(2000);
+      }
+    }
+  });
+
+  it("has KRVX's AI deal translated, and its offering cut off and not translated yet", () => {
+    const deal = mockNewsDetail("KRVX-n0", TUESDAY_MORNING);
+    expect(deal?.excerptZh).toMatch(/^附件 99\.1 Kravix Therapeutics/);
+    const offering = mockNewsDetail("KRVX-n3", TUESDAY_MORNING);
+    expect(offering).toMatchObject({ form: "424B5", filingItems: null, excerptZh: null });
+    expect(offering?.excerpt?.length).toBeGreaterThanOrEqual(1999);
+    expect(offering?.excerpt).toContain('under the symbol "KRVX"');
+    expect(mockNewsDetail("KRVX-n9", TUESDAY_MORNING)).toBeNull();
+    expect(mockNewsDetail("dj-1ff6d02e", TUESDAY_MORNING)).toBeNull();
   });
 });
