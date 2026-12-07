@@ -1,3 +1,4 @@
+import type { BarPrices } from "@/lib/api/types";
 import { etWallClock } from "@/lib/market/session";
 
 /** Linear map from a data domain onto a pixel range. A zero-width domain maps to the range start. */
@@ -62,6 +63,14 @@ export function chartSeconds(point: { time: string } | { date: string }): number
   if ("date" in point) return Date.UTC(+point.date.slice(0, 4), +point.date.slice(5, 7) - 1, +point.date.slice(8, 10)) / 1000;
   const { date, minutes } = etWallClock(new Date(point.time));
   return Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10), 0, minutes) / 1000;
+}
+
+/**
+ * Whether every point carries its bar's four prices, so the chart can be drawn as candlesticks. An API
+ * from before them (docs/api.md §5.2, 2026-12-07) sends the close alone, and the chart draws the line.
+ */
+export function hasBars(points: readonly Partial<BarPrices>[]): boolean {
+  return points.every((point) => [point.open, point.high, point.low, point.close].every(Number.isFinite));
 }
 
 /** The bar an instant falls in: the last of `times` (ascending) at or before it, else the first. */

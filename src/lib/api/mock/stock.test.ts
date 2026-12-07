@@ -82,8 +82,22 @@ describe("mockStockChart", () => {
     expect(lengths).toMatchObject({ "1m": 21, "6m": 126, "1y": 252, all: 260 });
     expect(lengths["5d"]).toBeGreaterThan(100);
     const year = dailyPoints(mockStockChart("KRVX", "1y", "zh", TUESDAY_MORNING));
-    expect(year.at(-1)).toMatchObject({ date: "2026-12-01", price: 2.47 });
+    // Today's daily bar is the regular session so far: it reaches the high the board reports.
+    expect(year.at(-1)).toMatchObject({ date: "2026-12-01", price: 2.47, close: 2.47, high: 5.62 });
     expect(year.map((p) => p.date)).toEqual([...year.map((p) => p.date)].sort());
+  });
+
+  it("gives every point a bar whose high is on top and low at the bottom, closing at its price", () => {
+    for (const symbol of ["KRVX", "QBTX", "ZNTQ"]) {
+      for (const range of STOCK_RANGES) {
+        const points = mockStockChart(symbol, range, "zh", TUESDAY_MORNING).points;
+        const wrong = points.filter((p) => p.close !== p.price || p.high < Math.max(p.open, p.close) || p.low > Math.min(p.open, p.close) || p.low <= 0);
+        expect(wrong, `${symbol} ${range}`).toEqual([]);
+      }
+    }
+    // The day's wicks stay within the session highs the boards report.
+    const day = intradayPoints(mockStockChart("KRVX", "1d", "zh", TUESDAY_MORNING));
+    expect(Math.max(...day.map((p) => p.high))).toBe(5.62);
   });
 });
 

@@ -16,6 +16,43 @@ test("a stock page draws its chart and switches ranges", async ({ page }) => {
   expect(problems).toEqual([]);
 });
 
+test("the chart draws candlesticks or a line, and remembers the choice", async ({ page }) => {
+  const problems = watchConsole(page);
+  await page.goto("/stock/KRVX");
+  const kinds = page.getByRole("group", { name: "图表类型" });
+  const chart = page.getByRole("img", { name: /^KRVX 1日走势/ });
+  await expect(kinds.getByRole("button", { name: "K线" })).toHaveAttribute("aria-pressed", "true");
+  await expect(chart.locator("canvas").first()).toBeVisible();
+
+  await kinds.getByRole("button", { name: "线条" }).click();
+  await expect(kinds.getByRole("button", { name: "线条" })).toHaveAttribute("aria-pressed", "true");
+  await expect(chart.locator("canvas").first()).toBeVisible();
+
+  await page.reload();
+  await expect(kinds.getByRole("button", { name: "线条" })).toHaveAttribute("aria-pressed", "true");
+  await kinds.getByRole("button", { name: "K线" }).click();
+  await expect(kinds.getByRole("button", { name: "K线" })).toHaveAttribute("aria-pressed", "true");
+  await expect(chart.locator("canvas").first()).toBeVisible();
+  // Not waiting for the network to go idle: once a page has been reloaded, Playwright never reports it here.
+  expect(problems).toEqual([]);
+});
+
+test("TradingView is credited in the footer, not on the chart, in both languages", async ({ page }) => {
+  for (const [path, credit] of [
+    ["/stock/KRVX", "图表：TradingView Lightweight Charts™ · Copyright (c) 2025 TradingView, Inc. https://www.tradingview.com/"],
+    ["/en/stock/KRVX", "Charts: TradingView Lightweight Charts™ · Copyright (c) 2025 TradingView, Inc. https://www.tradingview.com/"],
+  ]) {
+    await page.goto(path);
+    // "KRVX 1日走势：…" in Chinese, "KRVX, 1D: …" in English.
+    await expect(page.getByRole("img", { name: /^KRVX\b/ }).locator("canvas").first()).toBeVisible();
+    // The library's own logo is a link on the chart.
+    await expect(page.locator("#tv-attr-logo")).toHaveCount(0);
+    const footer = page.getByRole("contentinfo");
+    await expect(footer.getByText(credit)).toBeVisible();
+    await expect(footer.getByRole("link", { name: "https://www.tradingview.com/" })).toHaveAttribute("href", "https://www.tradingview.com/");
+  }
+});
+
 test("the vote, the discussion and the watchlist show only while switched on, in both languages", async ({ page }) => {
   for (const [path, vote, discussion, watch] of [
     ["/stock/KRVX", "猜涨跌", "讨论", "加自选"],

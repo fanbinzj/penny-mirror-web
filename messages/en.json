@@ -24,6 +24,7 @@
   },
   "Footer": {
     "disclaimer": "All data and information on 妖镜 is for reference only and is not investment advice. Market data is delayed at least 15 minutes. Small caps are highly volatile; judge the risks for yourself.",
+    "chartCredit": "Charts: TradingView Lightweight Charts™ · Copyright (c) 2025 TradingView, Inc. <link>https://www.tradingview.com/</link>",
     "theme": "Theme",
     "themes": {
       "dark": "Dark",
@@ -284,6 +285,19 @@
     "chart": {
       "label": "Price chart",
       "rangesLabel": "Time range",
+      "kindLabel": "Chart type",
+      "kinds": {
+        "candles": "Candles",
+        "line": "Line"
+      },
+      "readout": {
+        "open": "O",
+        "high": "H",
+        "low": "L",
+        "close": "C",
+        "price": "Price",
+        "volume": "Vol"
+      },
       "ranges": {
         "1d": "1D",
         "5d": "5D",

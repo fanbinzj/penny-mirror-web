@@ -152,8 +152,50 @@ function walkThrough(random: Random, keys: readonly (readonly [number, number])[
   return points;
 }
 
+/** A path's point as a bar: `price` is its close. */
+interface Bar {
+  open: number;
+  high: number;
+  low: number;
+  price: number;
+}
+
 /**
- * The trading day in 5-minute points from 04:00, up to `untilMinute`. The running session's path is
+ * Bars for a path of closes, oldest first: each opens where the one before closed (the first is flat
+ * at its own price) and its wicks reach past the body by up to `wick` of the price, never above `cap`.
+ */
+function barsThrough<T extends { price: number }>(random: Random, path: readonly T[], wick: number, cap: (point: T) => number = () => Infinity): (T & Bar)[] {
+  return path.map((point, i) => {
+    const open = i === 0 ? point.price : Math.min(path[i - 1].price, cap(point));
+    const top = Math.max(open, point.price);
+    const bottom = Math.min(open, point.price);
+    return {
+      ...point,
+      open,
+      high: Math.max(top, Math.min(top * (1 + random.next() * wick), cap(point))),
+      low: Math.max(0.0001, bottom * (1 - random.next() * wick)),
+    };
+  });
+}
+
+/** Several bars as one: the first one's open, the last one's close, and the extremes in between. */
+function mergeBars(bars: readonly Bar[]): Bar {
+  return {
+    open: bars[0].open,
+    high: Math.max(...bars.map((bar) => bar.high)),
+    low: Math.min(...bars.map((bar) => bar.low)),
+    price: bars[bars.length - 1].price,
+  };
+}
+
+/** A bar's four prices as the API sends them, with `price` the close. Rounding keeps the high on top and the low at the bottom. */
+function barPrices(bar: Bar) {
+  const close = roundPrice(bar.price);
+  return { open: roundPrice(bar.open), high: roundPrice(bar.high), low: roundPrice(bar.low), close, price: close };
+}
+
+/**
+ * The trading day in 5-minute bars from 04:00, up to `untilMinute`. The running session's path is
  * eased so its last point is the session's latest price.
  */
 function intradayPath(symbol: string, plan: DayPlan, tradeDate: string, untilMinute: number) {
@@ -236,10 +278,27 @@ function intradayPath(symbol: string, plan: DayPlan, tradeDate: string, untilMin
     return session * nearIgnition * atOpen * (0.4 + random.next()) * (1 + move * 40);
   });
   const weightSum = weights.reduce((a, b) => a + b, 0) || 1;
-  return points.map((p, i) => ({ ...p, volume: Math.round((totalVolume * weights[i]) / weightSum) }));
+  // Wicks stay under the session's high too, so the day's high is still the one the board reports.
+  const sessionHigh = (minute: number) => segments.findLast((segment) => segment.open <= minute)!.high;
+  return barsThrough(seededRandom(`bars:${symbol}`), points, 0.008, (p) => sessionHigh(p.minute)).map((p, i) => ({
+    ...p,
+    volume: Math.round((totalVolume * weights[i]) / weightSum),
+  }));
 }
 
-/** Daily closes before `lastDay`, ending at `lastClose`, oldest first. Prices are split-adjusted. */
+/** A day's bar around its close: the same day gets the same bar whichever range asks for it. */
+function dailyBar(symbol: string, day: string, close: number): Bar {
+  const random = seededRandom(`daily-bar:${symbol}:${day}`);
+  const open = close / Math.exp(random.normal() * 0.04);
+  return {
+    open,
+    high: Math.max(open, close) * (1 + random.next() * 0.05),
+    low: Math.min(open, close) * (1 - random.next() * 0.05),
+    price: close,
+  };
+}
+
+/** Daily bars before `lastDay`, closing at `lastClose` on the last of them, oldest first. Prices are split-adjusted. */
 function dailyHistory(symbol: string, days: string[], lastClose: number, company: Company) {
   const random = seededRandom(`daily:${symbol}`);
   const closes = [lastClose];
@@ -252,7 +311,7 @@ function dailyHistory(symbol: string, days: string[], lastClose: number, company
   closes.reverse();
   return days.map((day, i) => ({
     day,
-    price: roundPrice(closes[i]),
+    ...barPrices(dailyBar(symbol, day, closes[i])),
     volume: Math.round(company.avgVolume30d * Math.exp(random.normal() * 0.6) * (random.chance(0.05) ? random.between(4, 15) : 1)),
   }));
 }
@@ -290,7 +349,7 @@ function chartFor(day: StockDay, range: StockRange): StockChart {
       range,
       intraday: true,
       previousClose: plan.previousClose,
-      points: today.map((p) => ({ time: etAtMinute(tradeDate, p.minute), price: roundPrice(p.price), volume: p.volume })),
+      points: today.map((p) => ({ time: etAtMinute(tradeDate, p.minute), ...barPrices(p), volume: p.volume })),
       ignition: ignition ? { at: ignition.row.ignition!.at } : null,
     };
   }
@@ -309,15 +368,16 @@ function chartFor(day: StockDay, range: StockRange): StockChart {
         [4 * 60 + random.int(200, 500), Math.max(open, close) * random.between(1.0, 1.12)],
         [19 * 60 + 30, close],
       ];
-      for (const p of walkThrough(random, keys, 30, 0.015)) {
-        points.push({ time: etAtMinute(day, p.minute), price: roundPrice(p.price), volume: Math.round(history[d].volume / 32) });
+      for (const p of barsThrough(seededRandom(`5d-bars:${symbol}:${day}`), walkThrough(random, keys, 30, 0.015), 0.02)) {
+        points.push({ time: etAtMinute(day, p.minute), ...barPrices(p), volume: Math.round(history[d].volume / 32) });
       }
     });
+    // Today's 5-minute bars, six to a point.
     for (let i = 0; i < today.length; i += 6) {
       const bucket = today.slice(i, i + 6);
       points.push({
         time: etAtMinute(tradeDate, bucket[0].minute),
-        price: roundPrice(bucket[bucket.length - 1].price),
+        ...barPrices(mergeBars(bucket)),
         volume: bucket.reduce((sum, p) => sum + p.volume, 0),
       });
     }
@@ -333,13 +393,14 @@ function chartFor(day: StockDay, range: StockRange): StockChart {
     const closes = [lastPrice];
     for (let i = 1; i < weeks; i++) closes.push(closes[i - 1] * Math.exp(0.012 + random.normal() * 0.12));
     closes.reverse();
+    const bars = barsThrough(seededRandom(`weekly-bars:${symbol}`), closes.map((price) => ({ price })), 0.1);
     return {
       range,
       intraday: false,
       previousClose: null,
-      points: closes.map((price, i) => ({
+      points: bars.map((bar, i) => ({
         date: addDays(tradeDate, -7 * (weeks - 1 - i)),
-        price: roundPrice(price),
+        ...barPrices(bar),
         volume: Math.round(company.avgVolume30d * 5 * Math.exp(random.normal() * 0.7)),
       })),
       ignition: null,
@@ -348,9 +409,18 @@ function chartFor(day: StockDay, range: StockRange): StockChart {
 
   const days = tradingDaysUntil(tradeDate, RANGE_DAYS[range]);
   const history = dailyHistory(symbol, tradingDaysUntil(previousTradingDay(tradeDate), RANGE_DAYS["1y"]), plan.previousClose, company).slice(-(days.length - 1));
+  // A daily bar is the regular session's, as in the API; before the open it is the day so far. Its close
+  // is the latest price, which after hours can be outside the session's range.
+  const regular = sessionHours("regular", tradeDate);
+  const session = today.filter((p) => p.minute >= regular.open && p.minute < regular.close);
+  const todayBar = mergeBars(session.length ? session : today);
   const points: DailyPoint[] = [
-    ...history.map((d) => ({ date: d.day, price: d.price, volume: d.volume })),
-    { date: tradeDate, price: roundPrice(lastPrice), volume: todayVolume },
+    ...history.map(({ day, ...bar }) => ({ date: day, ...bar })),
+    {
+      date: tradeDate,
+      ...barPrices({ ...todayBar, high: Math.max(todayBar.high, lastPrice), low: Math.min(todayBar.low, lastPrice), price: lastPrice }),
+      volume: todayVolume,
+    },
   ];
   return { range, intraday: false, previousClose: null, points, ignition: null };
 }
@@ -633,20 +703,19 @@ export function mockStockDetail(rawSymbol: string, locale: Locale, now: Date): S
   const afterHours = (phase === "post" || phase === "closed") && plan.post ? plan.post : null;
 
   const chart = chartFor(day, "1d");
-  // The day's points as drawn, so the quote's open, high and low always agree with the chart.
-  const drawn = (chart.intraday ? chart.points : []).map((p) => ({ minute: etMinutes(p.time), price: p.price }));
+  // The day's bars as drawn, so the quote's open, high and low always agree with the chart.
+  const drawn = (chart.intraday ? chart.points : []).map((p) => ({ minute: etMinutes(p.time), open: p.open, high: p.high, low: p.low }));
   const regularHours = sessionHours("regular", tradeDate);
   const prePoints = drawn.filter((p) => p.minute < regularHours.open);
   const regularPoints = drawn.filter((p) => p.minute >= regularHours.open && p.minute < regularHours.close);
   const postPoints = drawn.filter((p) => p.minute >= regularHours.close);
   const sessionPoints = pre ? drawn : regularPoints;
   const volume = pre ? plan.pre.volume : plan.regular.volume;
-  const low = (points: { price: number }[], fallback: number) => (points.length ? Math.min(...points.map((p) => p.price)) : fallback);
-  const high = (points: { price: number }[], fallback: number) => (points.length ? Math.max(...points.map((p) => p.price)) : fallback);
+  const low = (points: { low: number }[], fallback: number) => (points.length ? Math.min(...points.map((p) => p.low)) : fallback);
+  const high = (points: { high: number }[], fallback: number) => (points.length ? Math.max(...points.map((p) => p.high)) : fallback);
 
   const yearChart = chartFor(day, "1y");
   const yearPoints = yearChart.intraday ? [] : yearChart.points;
-  const yearPrices = [...yearPoints.map((p) => p.price), plan.regular.high, plan.regular.low];
   const ignition = plan.ignition;
   const boardRow = rows.regular ?? rows.pre ?? rows.post;
   const listed = seededRandom(`listed:${symbol}`);
@@ -670,7 +739,11 @@ export function mockStockDetail(rawSymbol: string, locale: Locale, now: Date): S
       marketCapAsOf: tradeDate,
       sharesOutstanding: company.sharesOutstanding,
       avgVolume30d: company.avgVolume30d,
-      week52: { low: roundPrice(Math.min(...yearPrices)), high: roundPrice(Math.max(...yearPrices)), since: yearPoints[0]?.date ?? tradeDate },
+      week52: {
+        low: roundPrice(Math.min(...yearPoints.map((p) => p.low), plan.regular.low)),
+        high: roundPrice(Math.max(...yearPoints.map((p) => p.high), plan.regular.high)),
+        since: yearPoints[0]?.date ?? tradeDate,
+      },
       float: company.float,
       shortInterestPct: company.shortInterestPct,
       institutionalPct: company.institutionalPct,
@@ -682,7 +755,7 @@ export function mockStockDetail(rawSymbol: string, locale: Locale, now: Date): S
       change,
       changePct: headline.changePct,
       // High and low as far as the delayed chart has got.
-      open: sessionPoints[0]?.price ?? plan.pre.price,
+      open: sessionPoints[0]?.open ?? plan.pre.price,
       high: high(sessionPoints, price),
       low: low(sessionPoints, price),
       volume,

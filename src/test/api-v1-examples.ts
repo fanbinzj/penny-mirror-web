@@ -1,6 +1,7 @@
 /**
  * The examples in penny_mirror_backend's docs/api.md (version 1), as the website API sends them.
- * The chart has a few more points than the document's one, so that the ignition falls between two.
+ * The chart has a few more points than the document's one, so that the ignition falls between two;
+ * every point carries its bar's four prices (§5.2), `price` being the close.
  */
 import type {
   MoverRow,
@@ -103,9 +104,9 @@ export const DAY_CHART: StockChartResponse = {
   intraday: true,
   previousClose: 1.57,
   points: [
-    { time: "2026-12-03T04:00:00-05:00", price: 1.6, volume: 12000 },
-    { time: "2026-12-03T06:55:00-05:00", price: 1.75, volume: 480000 },
-    { time: "2026-12-03T07:00:00-05:00", price: 2.05, volume: 910000 },
+    { time: "2026-12-03T04:00:00-05:00", open: 1.58, high: 1.62, low: 1.57, close: 1.6, price: 1.6, volume: 12000 },
+    { time: "2026-12-03T06:55:00-05:00", open: 1.6, high: 1.78, low: 1.59, close: 1.75, price: 1.75, volume: 480000 },
+    { time: "2026-12-03T07:00:00-05:00", open: 1.75, high: 2.1, low: 1.74, close: 2.05, price: 2.05, volume: 910000 },
   ],
   ignition: { at: "2026-12-03T06:56:00-05:00" },
 };
@@ -177,9 +178,9 @@ export const FIVE_DAY_CHART_ENDING_EARLY: StockChartResponse = {
   intraday: true,
   previousClose: null,
   points: [
-    { time: "2026-12-02T09:30:00-05:00", price: 1.5, volume: 220000 },
-    { time: "2026-12-03T09:30:00-05:00", price: 2.05, volume: 9100000 },
-    { time: "2026-12-03T19:30:00-05:00", price: 2.71, volume: 310000 },
+    { time: "2026-12-02T09:30:00-05:00", open: 1.52, high: 1.55, low: 1.48, close: 1.5, price: 1.5, volume: 220000 },
+    { time: "2026-12-03T09:30:00-05:00", open: 1.62, high: 2.2, low: 1.6, close: 2.05, price: 2.05, volume: 9100000 },
+    { time: "2026-12-03T19:30:00-05:00", open: 2.7, high: 2.75, low: 2.66, close: 2.71, price: 2.71, volume: 310000 },
   ],
   ignition: null,
 };
@@ -190,9 +191,9 @@ export const MONTH_CHART: StockChartResponse = {
   intraday: false,
   previousClose: null,
   points: [
-    { date: "2026-12-02", price: 1.57, volume: 2100000 },
-    { date: "2026-12-03", price: 2.47, volume: 61200000 },
-    { date: "2026-12-04", price: 2.3, volume: 30100000 },
+    { date: "2026-12-02", open: 1.6, high: 1.66, low: 1.52, close: 1.57, price: 1.57, volume: 2100000 },
+    { date: "2026-12-03", open: 1.62, high: 5.62, low: 1.55, close: 2.47, price: 2.47, volume: 61200000 },
+    { date: "2026-12-04", open: 2.6, high: 2.75, low: 2.2, close: 2.3, price: 2.3, volume: 30100000 },
   ],
   ignition: null,
 };

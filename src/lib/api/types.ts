@@ -178,6 +178,7 @@ export type StockIgnition = v1.StockIgnition;
 
 export type StockChart = v1.StockChartResponse;
 export type StockChartPoint = v1.IntradayPoint | v1.DailyPoint;
+export type BarPrices = v1.BarPrices;
 
 /** SEC forms the news list knows; amendments add "/A" ("8-K/A"). 6-K, F-1 and F-3 are foreign issuers' (web #5). */
 export type FilingForm = "8-K" | "6-K" | "10-Q" | "424B5" | "S-1" | "S-3" | "F-1" | "F-3";

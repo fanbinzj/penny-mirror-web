@@ -235,16 +235,40 @@ export type CorporateAction =
 export const STOCK_RANGES = ["1d", "5d", "1m", "6m", "1y", "all"] as const;
 export type StockRange = (typeof STOCK_RANGES)[number];
 
-/** A 1d or 5d point: every 5 or 30 minutes, from minute bars. */
-export interface IntradayPoint {
+/**
+ * The four prices of a chart point's bar, for candlesticks (§5.2, since 2026-12-07). They are on the
+ * same share basis as `price` and rounded like it; `high` is never below `open` and `close`, and `low`
+ * never above them.
+ */
+export interface BarPrices {
+  open: number;
+  high: number;
+  low: number;
+  /** The same as the point's `price`. */
+  close: number;
+}
+
+/**
+ * A 1d or 5d point: every 5 or 30 minutes, from minute bars. Its bar is the slice's first minute bar's
+ * open, the highest high, the lowest low and the last close. A minute without trades usually still has
+ * a minute bar at the last price, so a slice nobody traded in has four equal prices and volume 0; a
+ * slice without any minute bar has no point.
+ */
+export interface IntradayPoint extends BarPrices {
   time: IsoInstant;
+  /** The close, for a line chart. */
   price: number;
   volume: number;
 }
 
-/** A daily point: the close and the day's volume. */
-export interface DailyPoint {
+/**
+ * A daily point: the regular session's (09:30–16:00) bar, and Nasdaq's volume for the whole day (IB's
+ * regular-session volume when Nasdaq has none). A day without regular trades has only its close, which
+ * is the close before it, in all four prices.
+ */
+export interface DailyPoint extends BarPrices {
   date: TradeDate;
+  /** The close, for a line chart. */
   price: number;
   volume: number;
 }

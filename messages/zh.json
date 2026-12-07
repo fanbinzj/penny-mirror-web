@@ -24,6 +24,7 @@
   },
   "Footer": {
     "disclaimer": "妖镜提供的所有数据和信息仅供参考，不构成任何投资建议。行情数据至少延迟 15 分钟。小盘股波动剧烈，请自行判断风险。",
+    "chartCredit": "图表：TradingView Lightweight Charts™ · Copyright (c) 2025 TradingView, Inc. <link>https://www.tradingview.com/</link>",
     "theme": "主题",
     "themes": {
       "dark": "深色",
@@ -284,6 +285,19 @@
     "chart": {
       "label": "价格走势",
       "rangesLabel": "时间范围",
+      "kindLabel": "图表类型",
+      "kinds": {
+        "candles": "K线",
+        "line": "线条"
+      },
+      "readout": {
+        "open": "开",
+        "high": "高",
+        "low": "低",
+        "close": "收",
+        "price": "价",
+        "volume": "量"
+      },
       "ranges": {
         "1d": "1日",
         "5d": "5日",
