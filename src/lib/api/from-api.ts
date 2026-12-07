@@ -3,6 +3,7 @@
  * switch on checked, since a later version of the API may send values this site does not know yet.
  */
 import type { Locale } from "@/i18n/routing";
+import { decodeEntities } from "@/lib/entities";
 import { filingItem } from "@/lib/filings";
 import { TRADING_SESSIONS } from "@/lib/market/session";
 import type { MoversDay, NewsDetail, StockChart, StockDetail, StockNewsItem } from "./types";
@@ -111,7 +112,8 @@ const EXCERPT_LIMIT = 2000;
  *
  * §5.4 says a start of 2,000 characters was cut there. The database also drops the space a cut can
  * leave at the end, so one of 1,999 characters was usually cut too, mid-sentence: it gets the
- * ellipsis as well (asked in penny_mirror_backend #37).
+ * ellipsis as well (asked in penny_mirror_backend #37). §5.4 also says the text is plain, but some
+ * filings' still has HTML entities ("&rsquo;", penny_mirror_backend #38): they are decoded.
  */
 export function newsDetailFromApi({ id, filingItems, excerpt, excerptZh }: v1.NewsDetailResponse, locale: Locale): NewsDetail {
   const translated = locale === "zh" && excerptZh ? excerptZh : null;
@@ -119,7 +121,7 @@ export function newsDetailFromApi({ id, filingItems, excerpt, excerptZh }: v1.Ne
     id,
     filingItems: filingItems?.length ? filingItems.map((line) => filingItem(line, locale)) : null,
     excerpt: excerpt
-      ? { text: translated ?? excerpt, language: translated ? "zh" : "en", truncated: excerpt.length >= EXCERPT_LIMIT - 1 }
+      ? { text: decodeEntities(translated ?? excerpt), language: translated ? "zh" : "en", truncated: excerpt.length >= EXCERPT_LIMIT - 1 }
       : null,
   };
 }

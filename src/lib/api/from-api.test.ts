@@ -174,6 +174,11 @@ describe("newsDetailFromApi", () => {
     expect([cut(2000), cut(1999), cut(1998), cut(40)]).toEqual([true, true, false, false]);
   });
 
+  it("decodes the HTML entities a filing's text can still have", () => {
+    const text = newsDetailFromApi({ ...NEWS_DETAIL, excerpt: "December 3, 2026 &ndash; the Company&rsquo;s plan" }, "en").excerpt?.text;
+    expect(text).toBe("December 3, 2026 – the Company’s plan");
+  });
+
   it("has nothing to add for an item without items or text", () => {
     const story = { ...NEWS_DETAIL, form: null, filingItems: null, excerpt: null, excerptZh: null };
     expect(newsDetailFromApi(story, "zh")).toEqual({ id: NEWS_DETAIL.id, filingItems: null, excerpt: null });
