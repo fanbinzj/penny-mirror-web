@@ -17,9 +17,9 @@ const SECTION = "scroll-mt-6";
 
 /**
  * 个股页: price and chart, news and filings, splits, earnings and discussion, with votes and risk data
- * alongside. Sections the data does not have are left out: the API has no news, earnings, dilution or
- * peers yet, and a stock that never made the boards has no quote. Version 1 also leaves out the
- * discussion, the vote and the watchlist button (`features`, from src/lib/features.ts).
+ * alongside. Sections the data does not have are left out: the API has no earnings or dilution yet, and
+ * a stock that never made the boards has no quote. Version 1 also leaves out the discussion, the vote
+ * and the watchlist button (`features`, from src/lib/features.ts).
  */
 export function StockView({ detail, features = FEATURES }: { detail: StockDetail; features?: Features }) {
   const t = useTranslations("Stock");
@@ -34,7 +34,15 @@ export function StockView({ detail, features = FEATURES }: { detail: StockDetail
       <div className="flex flex-wrap items-start gap-12 pt-6">
         <div className="flex min-w-0 flex-[999_1_680px] flex-col gap-10">
           <section aria-label={t("chart.label")}>
-            <PriceChart symbol={profile.symbol} initial={detail.chart} generatedAt={detail.generatedAt} />
+            <PriceChart
+              // A chart per stock: its range starts over on another stock's page.
+              key={profile.symbol}
+              symbol={profile.symbol}
+              initial={detail.chart}
+              fallback={detail.fallbackChart}
+              tradeDate={detail.tradeDate}
+              generatedAt={detail.generatedAt}
+            />
             {quote ? <QuoteGrid quote={quote} float={profile.float} /> : null}
           </section>
 

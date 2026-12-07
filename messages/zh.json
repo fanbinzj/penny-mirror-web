@@ -298,6 +298,8 @@
       "summary": "{symbol} {range}走势：从 {from} 到 {to}，最高 {high}，最低 {low}",
       "loading": "加载中…",
       "empty": "这段时间没有价格数据。",
+      "emptyDay": "{date} 的分钟线还没有，暂时没有 1 日走势。",
+      "endsEarly": "走势到 {date} 为止，之后的分钟线还没有",
       "loadFailed": "走势加载失败，请稍后再试。"
     },
     "quote": {

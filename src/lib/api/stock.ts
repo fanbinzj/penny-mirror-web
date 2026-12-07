@@ -22,18 +22,41 @@ export async function getStockDetail(locale: Locale, symbol: string): Promise<St
   if (!origin) return mockStockDetail(symbol, locale, now);
   const stock = await getV1<StockResponse>(origin, stockPath(symbol));
   if (!stock) return null;
-  const [chart, news] = await Promise.all([
-    stock.symbol === symbol ? getV1<StockChartResponse>(origin, `${stockPath(symbol)}/chart`, { range: "1d" }) : null,
+  const [charts, news] = await Promise.all([
+    stock.symbol === symbol ? getOpeningCharts(origin, symbol) : { chart: null, fallbackChart: null },
     getStockNews(origin, stock.symbol),
   ]);
-  return stockDetailFromApi(stock, chart, {
+  return stockDetailFromApi(stock, charts.chart, {
     generatedAt: now.getTime(),
     fallbackTradeDate: latestTradeDate(now),
+    fallbackChart: charts.fallbackChart,
     news,
     locale,
     // The API has no polls or discussion yet: they stay sample data.
     social: mockStockSocial(stock.symbol, locale, now),
   });
+}
+
+/**
+ * The ranges to try, shortest first, when the 1-day chart has no points. 1m is the latest 21 daily
+ * bars, so when even that is empty the longer ranges are too.
+ */
+const LONGER_RANGES = ["5d", "1m"] as const satisfies readonly StockRange[];
+
+/**
+ * The 1-day chart and, when it has no points, the shortest longer range that has some, for the page
+ * to open on. A day's minute bars reach the database after the day (§7), and only for stocks the board
+ * watched (§5.2), so the latest day's chart is often empty while the daily bars are already there.
+ */
+async function getOpeningCharts(origin: string, symbol: string) {
+  const chartOf = (range: StockRange) => getV1<StockChartResponse>(origin, `${stockPath(symbol)}/chart`, { range });
+  const chart = await chartOf("1d");
+  if (chart?.points.length) return { chart, fallbackChart: null };
+  for (const range of LONGER_RANGES) {
+    const longer = await chartOf(range);
+    if (longer?.points.length) return { chart, fallbackChart: longer };
+  }
+  return { chart, fallbackChart: null };
 }
 
 /**

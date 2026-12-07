@@ -171,6 +171,32 @@ export const EMPTY_DAY_CHART_RESPONSE: StockChartResponse = {
   ignition: { at: "2026-12-04T06:56:00-05:00" },
 };
 
+/** Its 5-day chart: minute bars too, so it stops on the day before. */
+export const FIVE_DAY_CHART_ENDING_EARLY: StockChartResponse = {
+  range: "5d",
+  intraday: true,
+  previousClose: null,
+  points: [
+    { time: "2026-12-02T09:30:00-05:00", price: 1.5, volume: 220000 },
+    { time: "2026-12-03T09:30:00-05:00", price: 2.05, volume: 9100000 },
+    { time: "2026-12-03T19:30:00-05:00", price: 2.71, volume: 310000 },
+  ],
+  ignition: null,
+};
+
+/** Its 1-month chart: daily bars, which arrive the same night (§7), so the latest day is there. */
+export const MONTH_CHART: StockChartResponse = {
+  range: "1m",
+  intraday: false,
+  previousClose: null,
+  points: [
+    { date: "2026-12-02", price: 1.57, volume: 2100000 },
+    { date: "2026-12-03", price: 2.47, volume: 61200000 },
+    { date: "2026-12-04", price: 2.3, volume: 30100000 },
+  ],
+  ignition: null,
+};
+
 /** §5.3's example: a Dow Jones story and an 8-K, plus an amended S-1. */
 export const NEWS: StockNewsResponse = {
   items: [

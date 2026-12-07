@@ -24,8 +24,8 @@ import { LANGUAGE_TAGS } from "@/i18n/routing";
 import { fetchStockChart } from "@/lib/api/client";
 import { STOCK_RANGES, type StockChart, type StockRange } from "@/lib/api/types";
 import { barAt, chartSeconds } from "@/lib/charts";
-import { formatPrice } from "@/lib/format";
-import { formatEtTime } from "@/lib/market/session";
+import { formatMonthDay, formatPrice } from "@/lib/format";
+import { etWallClock, formatEtTime } from "@/lib/market/session";
 import { cn } from "@/lib/utils";
 
 const CHART_HEIGHT = 340;
@@ -78,17 +78,35 @@ const priceText = (price: number) => price.toFixed(price !== 0 && Math.abs(price
 /**
  * 价格走势: the price over a chosen range (TradingView Lightweight Charts), with volume underneath,
  * the previous close and today's ignition on the 1-day view. Other ranges load on demand.
+ *
+ * The 1-day chart (`initial`) has no points until the day's minute bars reach the database: the chart
+ * then opens on `fallback`, the shortest longer range that has prices, and the 1-day tab says why it
+ * is empty. `tradeDate` is the day the page is about.
  */
-export function PriceChart({ symbol, initial, generatedAt }: { symbol: string; initial: StockChart; generatedAt: number }) {
+export function PriceChart({
+  symbol,
+  initial,
+  fallback,
+  tradeDate,
+  generatedAt,
+}: {
+  symbol: string;
+  initial: StockChart;
+  fallback?: StockChart;
+  tradeDate: string;
+  generatedAt: number;
+}) {
   const t = useTranslations("Stock.chart");
   const locale = useLocale();
-  const [range, setRange] = useState<StockRange>("1d");
+  const [range, setRange] = useState<StockRange>(initial.points.length === 0 && fallback ? fallback.range : "1d");
   const browser = useClientMinute() !== null;
-  const { data: chart, isError } = useQuery({
+  // The charts that came with the page need no request.
+  const seeded = range === "1d" ? initial : range === fallback?.range ? fallback : undefined;
+  const { data: chart, isError, isPlaceholderData } = useQuery({
     queryKey: ["stock-chart", locale, symbol, range],
     queryFn: () => fetchStockChart(locale, symbol, range),
-    initialData: range === "1d" ? initial : undefined,
-    initialDataUpdatedAt: range === "1d" ? generatedAt : undefined,
+    initialData: seeded,
+    initialDataUpdatedAt: seeded ? generatedAt : undefined,
     placeholderData: keepPreviousData,
     staleTime: 60_000,
     // Only in the browser: a disabled query also skips the staleness check while prerendering.
@@ -181,21 +199,28 @@ export function PriceChart({ symbol, initial, generatedAt }: { symbol: string; i
     h.chart.timeScale().fitContent();
   }, [chart, theme, upDown, locale, t]);
 
-  const prices = chart?.points.map((p) => p.price) ?? [];
-  // Minute bars exist only for days the board watched the stock, so a range can be empty.
-  const empty = chart !== undefined && prices.length === 0;
-  const summary = !chart
-    ? t("loading")
-    : empty
-      ? t("empty")
-      : t("summary", {
+  // While another range loads, the chart keeps showing the one before.
+  const loaded = chart && !isPlaceholderData ? chart : null;
+  const prices = loaded?.points.map((p) => p.price) ?? [];
+  // Minute bars exist only for days the board watched the stock, and arrive after the day: a range can be empty.
+  const emptyMessage = !loaded || prices.length > 0 ? null : loaded.range === "1d" ? t("emptyDay", { date: formatMonthDay(tradeDate) }) : t("empty");
+  // The 5-day chart is minute bars too, so it stops short of a day that has none yet.
+  const lastPoint = loaded?.range === "5d" ? loaded.points.at(-1) : undefined;
+  const lastDay = lastPoint ? etWallClock(new Date(lastPoint.time)).date : null;
+  const endsEarly = lastDay !== null && lastDay < tradeDate ? t("endsEarly", { date: formatMonthDay(lastDay) }) : null;
+  const summary = isError
+    ? t("loadFailed")
+    : !loaded
+      ? t("loading")
+      : (emptyMessage ??
+        t("summary", {
           symbol,
-          range: t(`ranges.${range}`),
+          range: t(`ranges.${loaded.range}`),
           from: formatPrice(prices[0]),
           to: formatPrice(prices[prices.length - 1]),
           high: formatPrice(Math.max(...prices)),
           low: formatPrice(Math.min(...prices)),
-        });
+        }));
 
   return (
     <div>
@@ -217,29 +242,33 @@ export function PriceChart({ symbol, initial, generatedAt }: { symbol: string; i
             </button>
           ))}
         </div>
-        {range === "1d" && chart?.previousClose ? (
+        {loaded?.range === "1d" && loaded.previousClose && !emptyMessage ? (
           <span className="ml-auto flex items-center gap-4 text-xs text-muted-foreground">
             <span className="flex items-center gap-1.5">
               <span aria-hidden="true" className="h-0.5 w-2.5 bg-muted-foreground" />
-              {t("previousClose", { price: formatPrice(chart.previousClose) })}
+              {t("previousClose", { price: formatPrice(loaded.previousClose) })}
             </span>
-            {chart.ignition ? (
+            {loaded.ignition ? (
               <span className="flex items-center gap-1.5">
                 <span aria-hidden="true" className="size-2 rounded-full bg-warn" />
                 {t("ignitionPoint")}
               </span>
             ) : null}
           </span>
+        ) : endsEarly ? (
+          <span className="ml-auto text-xs text-muted-foreground">{endsEarly}</span>
         ) : null}
       </div>
-      <div
-        ref={container}
-        role="img"
-        aria-label={summary}
-        className="relative w-full border-b border-border"
-        style={{ height: CHART_HEIGHT }}
-      />
-      {isError ? <p className="pt-2 text-[13px] text-down">{t("loadFailed")}</p> : empty ? <p className="pt-2 text-[13px] text-muted-foreground">{t("empty")}</p> : null}
+      <div className="relative">
+        {/* `isolate` keeps the library's canvases, which carry z-indexes, below the message that follows. */}
+        <div ref={container} role="img" aria-label={summary} className="relative isolate w-full border-b border-border" style={{ height: CHART_HEIGHT }} />
+        {emptyMessage ? (
+          <p className="pointer-events-none absolute inset-0 flex items-center justify-center px-6 text-center text-[13px] text-muted-foreground">
+            {emptyMessage}
+          </p>
+        ) : null}
+      </div>
+      {isError ? <p className="pt-2 text-[13px] text-down">{t("loadFailed")}</p> : null}
     </div>
   );
 }

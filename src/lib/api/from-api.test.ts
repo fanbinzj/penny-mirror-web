@@ -3,6 +3,7 @@ import { TRADING_SESSIONS } from "@/lib/market/session";
 import {
   DAY_CHART,
   EMPTY_DAY_CHART_RESPONSE,
+  FIVE_DAY_CHART_ENDING_EARLY,
   MOVER_ROW,
   MOVERS,
   MOVERS_WITHOUT_MINUTE_BARS,
@@ -98,6 +99,13 @@ describe("stockDetailFromApi", () => {
   it("drops an ignition kind or stage the site does not know yet", () => {
     const later = { ...STOCK, ignition: { ...STOCK.ignition!, kind: "halt", stage: "rocket" } } as unknown as StockResponse;
     expect(stockDetailFromApi(later, DAY_CHART, context).ignition).toMatchObject({ kind: null, stage: null });
+  });
+
+  it("carries the chart to open on when the 1-day chart is empty, and only then", () => {
+    const detail = stockDetailFromApi(STOCK_WITHOUT_MINUTE_BARS, EMPTY_DAY_CHART_RESPONSE, { ...context, fallbackChart: FIVE_DAY_CHART_ENDING_EARLY });
+    expect(detail.chart).toEqual(EMPTY_DAY_CHART_RESPONSE);
+    expect(detail.fallbackChart).toEqual(FIVE_DAY_CHART_ENDING_EARLY);
+    expect(stockDetailFromApi(STOCK, DAY_CHART, context)).not.toHaveProperty("fallbackChart");
   });
 
   it("has no extended price on a day without after-hours trades", () => {

@@ -54,12 +54,15 @@ export function stockDetailFromApi(
     generatedAt,
     fallbackTradeDate,
     social,
+    fallbackChart = null,
     news = null,
     locale = "zh",
   }: {
     generatedAt: number;
     fallbackTradeDate: string;
     social: Pick<StockDetail, "poll" | "comments">;
+    /** The chart to open on when the 1-day one (`chart`) has no points; see StockDetail.fallbackChart. */
+    fallbackChart?: v1.StockChartResponse | null;
     /** GET /stocks/{symbol}/news (§5.3); null leaves the news section out, as when the API could not give it. */
     news?: v1.StockNewsResponse | null;
     locale?: Locale;
@@ -82,6 +85,7 @@ export function stockDetailFromApi(
     formerSymbols: formerSymbols ?? [],
     corporateActions: (corporateActions ?? []).filter((action) => known(ACTION_KINDS, action.kind) !== null),
     chart: chart ?? EMPTY_DAY_CHART,
+    ...(fallbackChart ? { fallbackChart } : {}),
     // An API from before peers (§5.1) leaves them out; the page then leaves the section out too.
     ...(peers ? { peers } : {}),
     ...(news ? { news: news.items.map((item) => newsItem(item, locale)) } : {}),

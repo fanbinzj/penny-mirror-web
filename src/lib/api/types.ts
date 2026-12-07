@@ -268,7 +268,12 @@ export interface StockDetail {
   corporateActions: v1.CorporateAction[];
   /** The 1-day chart. */
   chart: StockChart;
-  /** Not in the API's version 1: only the sample data has these, and the page leaves out a section that is missing. */
+  /**
+   * Only when the 1-day chart has no points, as on a day whose minute bars have not reached the
+   * database: the shortest longer range that has prices, which the page opens on instead.
+   */
+  fallbackChart?: StockChart;
+  /** The page leaves out a section that is missing: the API has no earnings or dilution yet, and an older API has no news or peers. */
   news?: StockNewsItem[];
   earnings?: StockEarnings;
   dilution?: StockDilution;

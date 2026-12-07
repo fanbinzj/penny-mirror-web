@@ -298,6 +298,8 @@
       "summary": "{symbol}, {range}: from {from} to {to}, high {high}, low {low}",
       "loading": "Loading…",
       "empty": "No prices for this period.",
+      "emptyDay": "The minute bars for {date} are not in yet, so there is no 1-day chart for now.",
+      "endsEarly": "Ends on {date}: later minute bars are not in yet",
       "loadFailed": "Could not load the chart. Please try again later."
     },
     "quote": {
