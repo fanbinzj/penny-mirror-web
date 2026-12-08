@@ -162,24 +162,32 @@ function FilingItems({ items }: { items: FilingItem[] }) {
   );
 }
 
-/** The start of the text: the page's language, or English with a word that it is not translated yet. */
+/**
+ * The start of the text, in its paragraphs: the page's language, or English with a word that it is not
+ * translated yet. A cut one ends with an ellipsis and, for a filing, a link to the rest.
+ */
 function Excerpt({ excerpt, url }: { excerpt: NewsExcerpt; url: string | null }) {
   const t = useTranslations("Stock.news");
   const locale = useLocale();
   const caption = excerpt.language !== locale ? t("excerptUntranslated") : locale === "zh" ? t("excerptTranslated") : t("excerpt");
+  const last = excerpt.paragraphs.length - 1;
   return (
     <div>
       <p className="mb-1 text-xs text-muted-foreground">{caption}</p>
-      <p lang={LANGUAGE_TAGS[excerpt.language]} className="break-words">
-        {excerpt.text}
-        {excerpt.truncated ? "…" : null}
-        {excerpt.truncated && url ? (
-          <>
-            {" "}
-            <OriginalLink url={url}>{t("readOn")}</OriginalLink>
-          </>
-        ) : null}
-      </p>
+      <div lang={LANGUAGE_TAGS[excerpt.language]} className="flex flex-col gap-2 break-words">
+        {excerpt.paragraphs.map((paragraph, i) => (
+          <p key={i}>
+            {paragraph}
+            {i === last && excerpt.truncated ? "…" : null}
+            {i === last && excerpt.truncated && url ? (
+              <>
+                {" "}
+                <OriginalLink url={url}>{t("readOn")}</OriginalLink>
+              </>
+            ) : null}
+          </p>
+        ))}
+      </div>
     </div>
   );
 }

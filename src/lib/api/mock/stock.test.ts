@@ -151,6 +151,8 @@ describe("mockNewsDetail", () => {
   it("has KRVX's AI deal translated, and its offering cut off and not translated yet", () => {
     const deal = mockNewsDetail("KRVX-n0", TUESDAY_MORNING);
     expect(deal?.excerptZh).toMatch(/^附件 99\.1 Kravix Therapeutics/);
+    // The translation comes in paragraphs, as the API's does.
+    expect(deal?.excerptZh?.split("\n\n")).toHaveLength(3);
     const offering = mockNewsDetail("KRVX-n3", TUESDAY_MORNING);
     expect(offering).toMatchObject({ form: "424B5", filingItems: null, excerptZh: null });
     expect(offering?.excerpt?.length).toBeGreaterThanOrEqual(1999);

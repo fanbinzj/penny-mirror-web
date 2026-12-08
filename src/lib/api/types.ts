@@ -215,7 +215,8 @@ export interface FilingItem {
 
 /** The start of an item's text. */
 export interface NewsExcerpt {
-  text: string;
+  /** The translation in its paragraphs; the English start is a single one. */
+  paragraphs: string[];
   /** The page's language, or English while there is no translation. */
   language: Locale;
   /** Cut off at the API's limit, maybe mid-sentence: the page ends it with an ellipsis. */

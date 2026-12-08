@@ -157,26 +157,37 @@ describe("newsDetailFromApi", () => {
         { number: "8.01", title: "其他事项" },
         { number: "9.01", title: "财务报表和附件" },
       ],
-      excerpt: { text: "On December 3, 2026, the Company entered into a securities purchase agreement with ...", language: "en", truncated: false },
+      excerpt: {
+        paragraphs: ["On December 3, 2026, the Company entered into a securities purchase agreement with ..."],
+        language: "en",
+        truncated: false,
+      },
     });
   });
 
   it("shows the translation on the Chinese pages once there is one, and the English on the English pages", () => {
     const translated = { ...NEWS_DETAIL, excerptZh: "2026年12月3日，公司与……签订了证券购买协议……" };
-    expect(newsDetailFromApi(translated, "zh").excerpt).toEqual({ text: "2026年12月3日，公司与……签订了证券购买协议……", language: "zh", truncated: false });
+    expect(newsDetailFromApi(translated, "zh").excerpt).toEqual({ paragraphs: ["2026年12月3日，公司与……签订了证券购买协议……"], language: "zh", truncated: false });
     const english = newsDetailFromApi(translated, "en");
-    expect(english.excerpt).toEqual({ text: NEWS_DETAIL.excerpt, language: "en", truncated: false });
+    expect(english.excerpt).toEqual({ paragraphs: [NEWS_DETAIL.excerpt], language: "en", truncated: false });
     expect(english.filingItems?.[0]).toEqual({ number: "1.01", title: "Entry into a Material Definitive Agreement" });
   });
 
-  it("marks a start cut at the limit, or one short of it where the cut left a space, and its translation too", () => {
+  it("splits the translation into its paragraphs, however many line breaks are between them", () => {
+    const translated = { ...NEWS_DETAIL, excerptZh: "导语一段。\n\n德克萨斯州奥斯汀，2026年12月7日——正文。\n结尾 \n\n\n " };
+    expect(newsDetailFromApi(translated, "zh").excerpt?.paragraphs).toEqual(["导语一段。", "德克萨斯州奥斯汀，2026年12月7日——正文。", "结尾"]);
+    // A translation that is nothing but space is no translation.
+    expect(newsDetailFromApi({ ...NEWS_DETAIL, excerptZh: " \n\n " }, "zh").excerpt).toMatchObject({ language: "en", paragraphs: [NEWS_DETAIL.excerpt] });
+  });
+
+  it("takes a start of 1,990 characters or more as cut, its translation too (§5.4)", () => {
     const cut = (length: number) => newsDetailFromApi({ ...NEWS_DETAIL, excerpt: "x".repeat(length), excerptZh: "译文" }, "zh").excerpt?.truncated;
-    expect([cut(2000), cut(1999), cut(1998), cut(40)]).toEqual([true, true, false, false]);
+    expect([cut(2000), cut(1999), cut(1990), cut(1989), cut(40)]).toEqual([true, true, true, false, false]);
   });
 
   it("decodes the HTML entities a filing's text can still have", () => {
-    const text = newsDetailFromApi({ ...NEWS_DETAIL, excerpt: "December 3, 2026 &ndash; the Company&rsquo;s plan" }, "en").excerpt?.text;
-    expect(text).toBe("December 3, 2026 – the Company’s plan");
+    const paragraphs = newsDetailFromApi({ ...NEWS_DETAIL, excerpt: "December 3, 2026 &ndash; the Company&rsquo;s plan" }, "en").excerpt?.paragraphs;
+    expect(paragraphs).toEqual(["December 3, 2026 – the Company’s plan"]);
   });
 
   it("has nothing to add for an item without items or text", () => {

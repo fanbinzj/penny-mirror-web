@@ -328,15 +328,21 @@ export interface NewsDetailResponse {
   filingItems: string[] | null;
   /**
    * The start of the text, in English: plain text in one paragraph, its line breaks and repeated spaces
-   * removed, at most 2,000 characters and cut there, maybe mid-sentence. The website ends one that
-   * reaches 2,000 with an ellipsis. Null when the database has none: SEC filings have it for 6-Ks,
-   * 8-Ks with a non-routine item and the offerings (from the first EX-99 exhibit, usually the press
-   * release, else the main document; a few seconds after the filing arrives), Dow Jones stories hardly
-   * ever yet (§8).
+   * removed, at most 2,000 characters and cut there, maybe mid-sentence. The space a cut leaves at the
+   * end is dropped too, so a cut one is usually 1,999 or 2,000 characters: the website takes 1,990 or
+   * more as cut and ends it with an ellipsis. Null when the database has none: SEC filings have it for
+   * 6-Ks, 8-Ks with a non-routine item and the offerings (from the first EX-99 exhibit, usually the
+   * press release, else the main document; a few seconds after the filing arrives), Dow Jones only for
+   * press releases (from 2026-12-08 a few seconds after they arrive; older ones being filled in, as far
+   * back as IB keeps their text, about 5 months).
    */
   excerpt: string | null;
   /**
-   * `excerpt` in Chinese once the database has translated it (penny_mirror_db #19); null until then.
+   * `excerpt` in Chinese, translated by the database (penny_mirror_db #19): plain text, the whole of
+   * `excerpt`, in the model's paragraphs, separated by "\n" (mostly two). It stops where `excerpt` was
+   * cut, and takes the same ellipsis. Every `excerpt` is translated from 2026-12-08, a few seconds
+   * after it arrives; older ones are being filled in back to 2026-07-01, and are null until then. Null
+   * for the few that cannot be translated, mostly when the amounts in the Chinese do not match.
    * The Chinese pages show it, and `excerpt` while it is null; the English pages show `excerpt`.
    */
   excerptZh: string | null;

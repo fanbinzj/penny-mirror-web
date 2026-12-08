@@ -28,7 +28,11 @@ const DETAIL: NewsDetail = {
     { number: "1.01", title: "签订重大协议" },
     { number: "9.01", title: "财务报表和附件" },
   ],
-  excerpt: { text: "2026年12月3日，公司签订了证券购买协议。", language: "zh", truncated: false },
+  excerpt: {
+    paragraphs: ["公司宣布签订证券购买协议。", "纽约，2026年12月3日——公司与机构投资者签订了证券购买协议。"],
+    language: "zh",
+    truncated: false,
+  },
 };
 
 describe("NewsList", () => {
@@ -77,7 +81,11 @@ describe("NewsList", () => {
     expect(await within(panel).findByText("8-K 事项")).toBeInTheDocument();
     expect(within(panel).getAllByRole("listitem").map((row) => row.textContent)).toEqual(["1.01签订重大协议", "9.01财务报表和附件"]);
     expect(within(panel).getByText("正文开头（译自英文原文）")).toBeInTheDocument();
-    expect(within(panel).getByText("2026年12月3日，公司签订了证券购买协议。")).toHaveAttribute("lang", "zh-CN");
+    // The translation in its paragraphs, each a paragraph of its own.
+    const lead = within(panel).getByText("公司宣布签订证券购买协议。");
+    expect(lead.tagName).toBe("P");
+    expect(within(panel).getByText("纽约，2026年12月3日——公司与机构投资者签订了证券购买协议。").tagName).toBe("P");
+    expect(lead.parentElement).toHaveAttribute("lang", "zh-CN");
     expect(fetchDetail).toHaveBeenCalledWith("zh", "sec-1");
 
     await user.click(title);
@@ -87,20 +95,33 @@ describe("NewsList", () => {
 
   it("shows the English start of the text while it is not translated, ending a cut one with an ellipsis and a link to the rest", async () => {
     const user = userEvent.setup();
-    fetchDetail.mockResolvedValue({ id: "sec-1", filingItems: null, excerpt: { text: "We are offering 2,500,000 shares", language: "en", truncated: true } });
+    fetchDetail.mockResolvedValue({ id: "sec-1", filingItems: null, excerpt: { paragraphs: ["We are offering 2,500,000 shares"], language: "en", truncated: true } });
     renderWithProviders(<NewsList news={[item("sec-1", "424B5", "SEC EDGAR", { url: EDGAR, hasExcerpt: true })]} tradeDate="2026-12-04" />);
     await user.click(screen.getByRole("button", { name: "Title sec-1" }));
 
     expect(await screen.findByText("正文开头（英文原文，还没有中文译文）")).toBeInTheDocument();
-    const text = screen.getByText((_, node) => node?.tagName === "P" && node.getAttribute("lang") === "en-US");
+    const text = screen.getByText((_, node) => node?.tagName === "P" && node.parentElement?.getAttribute("lang") === "en-US");
     expect(text.textContent).toBe("We are offering 2,500,000 shares… 到 EDGAR 看全文（在新窗口打开）");
     expect(within(text).getByRole("link")).toHaveAttribute("href", EDGAR);
     expect(screen.queryByText("8-K 事项")).not.toBeInTheDocument();
   });
 
+  it("ends a cut translation's last paragraph with the ellipsis", async () => {
+    const user = userEvent.setup();
+    fetchDetail.mockResolvedValue({ id: "dj-1", filingItems: null, excerpt: { paragraphs: ["导语。", "正文停在"], language: "zh", truncated: true } });
+    renderWithProviders(<NewsList news={[item("dj-1", null, "Dow Jones", { hasExcerpt: true })]} tradeDate="2026-12-04" />);
+    await user.click(screen.getByRole("button", { name: "Title dj-1" }));
+
+    expect(await screen.findByText("正文开头（译自英文原文）")).toBeInTheDocument();
+    expect(screen.getByText("导语。").tagName).toBe("P");
+    // A story has nowhere to read the rest.
+    expect(screen.getByText("正文停在…").tagName).toBe("P");
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+
   it("opens a news story that has the start of its text, in English on the English pages", async () => {
     const user = userEvent.setup();
-    fetchDetail.mockResolvedValue({ id: "dj-1", filingItems: null, excerpt: { text: "The company issued a letter.", language: "en", truncated: false } });
+    fetchDetail.mockResolvedValue({ id: "dj-1", filingItems: null, excerpt: { paragraphs: ["The company issued a letter."], language: "en", truncated: false } });
     renderWithProviders(<NewsList news={[item("dj-1", null, "Dow Jones", { hasExcerpt: true })]} tradeDate="2026-12-04" />, { locale: "en" });
     await user.click(screen.getByRole("button", { name: "Title dj-1" }));
 

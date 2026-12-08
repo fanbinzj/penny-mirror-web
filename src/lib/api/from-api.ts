@@ -103,25 +103,35 @@ function newsItem({ id, publishedAt, title, titleEn, form, source, url, hasExcer
   return { id, publishedAt, title: locale === "en" ? titleEn : title, form, source, url: url ?? null, hasExcerpt: hasExcerpt === true };
 }
 
-/** The longest start of a text the API sends (§5.4). */
-const EXCERPT_LIMIT = 2000;
+/**
+ * The length from which the start of a text was cut (§5.4): the API cuts at 2,000 characters and then
+ * drops the space the cut leaves, so a cut one is usually 1,999 or 2,000 long.
+ */
+const EXCERPT_CUT = 1990;
+
+/** A text's paragraphs: the translation's are separated by line breaks, usually two (§5.4). */
+const paragraphsOf = (text: string) =>
+  text
+    .split(/\n+/)
+    .map((paragraph) => paragraph.trim())
+    .filter((paragraph) => paragraph !== "");
 
 /**
  * A news item's detail for the page (§5.4): the Chinese pages read the translation of the start of the
- * text while there is one, and the English otherwise; the English pages read the English.
- *
- * §5.4 says a start of 2,000 characters was cut there. The database also drops the space a cut can
- * leave at the end, so one of 1,999 characters was usually cut too, mid-sentence: it gets the
- * ellipsis as well (asked in penny_mirror_backend #37). §5.4 also says the text is plain, but some
- * filings' still has HTML entities ("&rsquo;", penny_mirror_backend #38): they are decoded.
+ * text while there is one, and the English otherwise; the English pages read the English. A cut
+ * start, and its translation, which stops at the same place, end with an ellipsis. §5.4 says the text
+ * is plain, but some filings' still has HTML entities ("&rsquo;", penny_mirror_backend #38): they are
+ * decoded.
  */
 export function newsDetailFromApi({ id, filingItems, excerpt, excerptZh }: v1.NewsDetailResponse, locale: Locale): NewsDetail {
-  const translated = locale === "zh" && excerptZh ? excerptZh : null;
+  const translated = locale === "zh" && excerptZh?.trim() ? excerptZh : null;
+  const paragraphs = excerpt ? paragraphsOf(decodeEntities(translated ?? excerpt)) : [];
   return {
     id,
     filingItems: filingItems?.length ? filingItems.map((line) => filingItem(line, locale)) : null,
-    excerpt: excerpt
-      ? { text: decodeEntities(translated ?? excerpt), language: translated ? "zh" : "en", truncated: excerpt.length >= EXCERPT_LIMIT - 1 }
-      : null,
+    excerpt:
+      excerpt && paragraphs.length > 0
+        ? { paragraphs, language: translated ? "zh" : "en", truncated: excerpt.length >= EXCERPT_CUT }
+        : null,
   };
 }

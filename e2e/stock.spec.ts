@@ -68,6 +68,8 @@ test("a news item opens in place, and an SEC filing links to its original, in bo
   await expect(news.getByText("签订重大协议")).toBeVisible();
   await expect(news.getByText("正文开头（译自英文原文）")).toBeVisible();
   await expect(news.getByText(/^附件 99\.1 Kravix Therapeutics 宣布/)).toBeVisible();
+  // The translation keeps its paragraphs.
+  await expect(news.getByText(/^Kravix 首席执行官表示/)).toBeVisible();
 
   // A story with its title alone does not open; a filing's original opens in a new window.
   await expect(news.getByRole("button", { name: /KRV-201/ })).toHaveCount(0);

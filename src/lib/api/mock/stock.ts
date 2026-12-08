@@ -450,8 +450,8 @@ type SourceKey = "sec" | "wire" | "editors";
 
 /**
  * What more a sample story has to read (§5.4): an 8-K's items as EDGAR lists them, and the start of its
- * text in English with its translation (null while untranslated). "{company}" and "{symbol}" stand for
- * the stock's.
+ * text in English, one paragraph, with its translation in paragraphs (null while untranslated), as the
+ * API sends them. "{company}" and "{symbol}" stand for the stock's.
  */
 interface StoryDetail {
   items?: readonly string[];
@@ -528,7 +528,7 @@ const FEATURED: Record<string, Featured> = {
           items: [ITEM.agreement, ITEM.fd, ITEM.exhibits],
           excerpt: {
             en: 'Exhibit 99.1 Kravix Therapeutics Announces Co-Development Agreement with an AI Drug Discovery Company for Fibrotic Disease. Kravix will contribute its KRV fibrosis platform, and its partner will apply generative chemistry models to design small-molecule candidates against three targets chosen by a joint steering committee. Kravix receives an upfront payment of $3.0 million and is eligible for up to $42 million in development and regulatory milestones, plus tiered royalties on net sales. "Pairing our biology with a design engine lets us move from target to candidate in months rather than years," said the Chief Executive Officer of Kravix. The companies expect to nominate the first development candidate in the second half of 2027.',
-            zh: "附件 99.1 Kravix Therapeutics 宣布与一家 AI 药物发现公司就纤维化疾病达成联合开发协议。Kravix 提供 KRV 纤维化平台，合作方用生成式化学模型，针对联合指导委员会选定的三个靶点设计小分子候选药物。Kravix 获得 300 万美元首付款，并有资格获得最多 4,200 万美元的开发和监管里程碑付款，以及按净销售额分级计算的特许权使用费。Kravix 首席执行官表示：“我们的生物学加上设计引擎，能把从靶点到候选药物的时间从几年缩短到几个月。”两家公司预计在 2027 年下半年提名首个开发候选药物。",
+            zh: "附件 99.1 Kravix Therapeutics 宣布与一家 AI 药物发现公司就纤维化疾病达成联合开发协议。\n\nKravix 提供 KRV 纤维化平台，合作方用生成式化学模型，针对联合指导委员会选定的三个靶点设计小分子候选药物。Kravix 获得 300 万美元首付款，并有资格获得最多 4,200 万美元的开发和监管里程碑付款，以及按净销售额分级计算的特许权使用费。\n\nKravix 首席执行官表示：“我们的生物学加上设计引擎，能把从靶点到候选药物的时间从几年缩短到几个月。”两家公司预计在 2027 年下半年提名首个开发候选药物。",
           },
         },
       ],
@@ -553,7 +553,7 @@ const FEATURED: Record<string, Featured> = {
           items: [ITEM.charter, ITEM.other, ITEM.exhibits],
           excerpt: {
             en: 'Exhibit 99.1 Orvalyn Biosciences Becomes Kravix Therapeutics. The company amended its certificate of incorporation to change its name to Kravix Therapeutics, Inc., effective June 12, 2025. Its common stock will begin trading on the Nasdaq Capital Market under the new ticker symbol "KRVX" at the opening of trading on June 12, 2025, replacing "ORVB". The CUSIP number of the common stock will change; stockholders need not take any action. The new name reflects the company\'s focus on fibrotic disease.',
-            zh: "附件 99.1 Orvalyn Biosciences 更名为 Kravix Therapeutics。公司修改了公司注册证书，自 2025 年 6 月 12 日起更名为 Kravix Therapeutics, Inc.。公司普通股将于 2025 年 6 月 12 日开盘起在纳斯达克资本市场以新代码“KRVX”交易，取代“ORVB”。普通股的 CUSIP 编号随之变更，股东无需采取任何行动。新名称体现了公司对纤维化疾病的专注。",
+            zh: "附件 99.1 Orvalyn Biosciences 更名为 Kravix Therapeutics。\n\n公司修改了公司注册证书，自 2025 年 6 月 12 日起更名为 Kravix Therapeutics, Inc.。公司普通股将于 2025 年 6 月 12 日开盘起在纳斯达克资本市场以新代码“KRVX”交易，取代“ORVB”。普通股的 CUSIP 编号随之变更，股东无需采取任何行动。新名称体现了公司对纤维化疾病的专注。",
           },
         },
       ],
@@ -580,7 +580,7 @@ const GENERIC_STORIES: readonly (readonly [FilingForm | null, SourceKey, Text, S
       items: [ITEM.officers, ITEM.exhibits],
       excerpt: {
         en: "Exhibit 99.1 {company} Announces Board Changes. The board of directors appointed two new independent directors, effective immediately, and accepted the resignation of a director who had served since the company's initial public offering. The new directors bring experience in capital markets and product commercialization and will join the audit committee. Following the changes, the board consists of seven directors, five of whom are independent.",
-        zh: "附件 99.1 {company} 宣布董事会变动。董事会任命两名新的独立董事，即日生效，并接受了一名自公司首次公开发行起任职的董事辞职。两位新董事在资本市场和产品商业化方面经验丰富，将加入审计委员会。变动后董事会共有七名董事，其中五名为独立董事。",
+        zh: "附件 99.1 {company} 宣布董事会变动。\n\n董事会任命两名新的独立董事，即日生效，并接受了一名自公司首次公开发行起任职的董事辞职。两位新董事在资本市场和产品商业化方面经验丰富，将加入审计委员会。变动后董事会共有七名董事，其中五名为独立董事。",
       },
     },
   ],
@@ -622,7 +622,7 @@ const GENERIC_STORIES: readonly (readonly [FilingForm | null, SourceKey, Text, S
     {
       excerpt: {
         en: "{company} Issues Letter to Shareholders. In the letter, the Chief Executive Officer reviews the past year's progress, including a key product milestone and lower quarterly operating expenses, and sets out three priorities for the year ahead: expanding commercial partnerships, strengthening the balance sheet and advancing the product pipeline. The company will host a virtual shareholder update next month.",
-        zh: "{company} 发布致股东信。首席执行官在信中回顾了过去一年的进展，包括一项关键产品里程碑和季度运营开支的下降，并提出新一年的三项重点：扩大商业合作、改善资产负债表、推进产品管线。公司将于下月举办线上股东交流会。",
+        zh: "{company} 发布致股东信。\n\n首席执行官在信中回顾了过去一年的进展，包括一项关键产品里程碑和季度运营开支的下降，并提出新一年的三项重点：扩大商业合作、改善资产负债表、推进产品管线。公司将于下月举办线上股东交流会。",
       },
     },
   ],
