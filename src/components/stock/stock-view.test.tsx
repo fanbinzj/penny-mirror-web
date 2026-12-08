@@ -293,11 +293,13 @@ describe("StockView", () => {
       expect(quoteValue("成交量")).toHaveTextContent("190万");
     });
 
-    it("leads with the intraday price as of its last minute bar, with the day before's ignition dated", () => {
+    it("leads with the intraday price as of its last minute bar, with the day before's ignition dated and without its stage", () => {
       renderApiStock(STOCK_DURING_THE_DAY, "2026-12-04T15:45:00Z"); // 10:45 ET
       expect(asOf(/截至美东/)).toHaveTextContent(/^盘中价 · 截至美东 10:30$/);
       expect(screen.getByText("+0.34 (+13.8%)").previousElementSibling).toHaveTextContent("$2.81");
-      expect(screen.getByText("点火 12/3 06:56 · 走弱")).toBeInTheDocument();
+      // Its stage was judged at the day before's close: it may not hold for today's price.
+      expect(screen.getByText("点火 12/3 06:56")).toBeInTheDocument();
+      expect(screen.queryByText(/点火 .* · /)).not.toBeInTheDocument();
       expect(quoteValue("开盘")).toHaveTextContent("$2.60");
       // Part of a day's volume does not compare with whole days'.
       expect(quoteValue("量比")).toHaveTextContent("—");
@@ -306,14 +308,15 @@ describe("StockView", () => {
     it("leads with the close and the after-hours price in the evening, until the daily bar arrives", () => {
       renderApiStock(STOCK_IN_THE_EVENING, "2026-12-05T01:00:00Z"); // 20:00 ET
       expect(asOf(/截至美东/)).toHaveTextContent(/^收盘价 · 盘后 \$2\.36 \+2\.6% · 截至美东 19:30$/);
-      expect(screen.getByText("点火 12/3 06:56 · 走弱")).toBeInTheDocument();
+      expect(screen.getByText("点火 12/3 06:56")).toBeInTheDocument();
       expect(quoteValue("量比")).toHaveTextContent("—");
     });
 
     it("says the same in English", () => {
       renderApiStock(STOCK_DURING_THE_DAY, "2026-12-04T15:45:00Z", "en");
       expect(asOf(/As of/)).toHaveTextContent(/^Intraday · As of 10:30 ET$/);
-      expect(screen.getByText("Ignited 12/3 06:56 · Fading")).toBeInTheDocument();
+      expect(screen.getByText("Ignited 12/3 06:56")).toBeInTheDocument();
+      expect(screen.queryByText(/Fading/)).not.toBeInTheDocument();
     });
   });
 

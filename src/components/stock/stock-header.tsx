@@ -6,6 +6,7 @@ import type { CorporateAction, StockDetail } from "@/lib/api/types";
 import { formatMonthDay, formatPrice, formatSignedPercent, formatSignedPrice } from "@/lib/format";
 import { formatAsOf, formatEtTimeOn } from "@/lib/market/boards-clock";
 import { addDays } from "@/lib/market/calendar";
+import { etDateOf } from "@/lib/market/session";
 import { cn } from "@/lib/utils";
 import { StockActions } from "./stock-actions";
 
@@ -31,13 +32,19 @@ export function StockHeader({ detail, watchlist }: { detail: StockDetail; watchl
   const split = corporateActions.find(
     (action): action is SplitAction => action.kind === "reverseSplit" && action.date >= addDays(tradeDate, -RECENT_SPLIT_DAYS),
   );
-  // The API's ignition stays the day before's during the day, until today's daily bar arrives: one from another day than the quote's says which.
+  // The API's ignition stays the day before's during the day, until today's daily bar arrives (docs/api.md §5.1). One
+  // from another day than the quote's says which day, and leaves out its stage: judged at that day's close, it may not
+  // hold for today's price.
+  const ignitionOnQuoteDay = ignition !== null && etDateOf(ignition.at) === tradeDate;
   const ignitionTime = ignition ? formatEtTimeOn(ignition.at, tradeDate) : "";
   const tags = [
     ignition && {
       key: "ignition",
       tone: STAGE_TONE.continuing,
-      text: ignition.stage ? t("tags.ignition", { time: ignitionTime, stage: stages(ignition.stage) }) : t("tags.ignitionAt", { time: ignitionTime }),
+      text:
+        ignition.stage && ignitionOnQuoteDay
+          ? t("tags.ignition", { time: ignitionTime, stage: stages(ignition.stage) })
+          : t("tags.ignitionAt", { time: ignitionTime }),
     },
     split && {
       key: "split",
