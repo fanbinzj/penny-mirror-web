@@ -34,6 +34,18 @@ import { cn } from "@/lib/utils";
 
 const CHART_HEIGHT = 340;
 
+/** How long a point of the 1-day chart, the one chart with an ignition, is: 5 minutes (docs/api.md §5.2). */
+const DAY_BAR_SECONDS = 5 * 60;
+
+/**
+ * The bar the ignition goes on, or null when there is none or the chart does not reach it yet: during the
+ * day the minute bars come in rounds every 2 hours, so the ignition can be later than the last of them
+ * (docs/api.md §5.2, §7).
+ */
+function ignitionBarOf(chart: StockChart, times: readonly number[] = chart.points.map(chartSeconds)): number | null {
+  return chart.ignition ? barAt(times, chartSeconds({ time: chart.ignition.at }), DAY_BAR_SECONDS) : null;
+}
+
 /** The series that draws the prices: candlesticks, or the closes as a line over an area. */
 type PriceSeries = { kind: "candles"; series: ISeriesApi<"Candlestick"> } | { kind: "line"; series: ISeriesApi<"Area"> };
 
@@ -238,8 +250,8 @@ export function PriceChart({
         })
       : null;
     // Points come every few minutes and an ignition at any second: the marker sits on the bar it falls in,
-    // on the line itself or above the candle.
-    const ignitionBar = chart.ignition ? barAt(times, chartSeconds({ time: chart.ignition.at })) : null;
+    // on the line itself or above the candle. One the chart does not reach yet is in the legend instead.
+    const ignitionBar = ignitionBarOf(chart, times);
     h.markers.setMarkers(
       chart.ignition && ignitionBar !== null
         ? [
@@ -322,10 +334,14 @@ export function PriceChart({
               {t("previousClose", { price: formatPrice(loaded.previousClose) })}
             </span>
             {loaded.ignition ? (
-              <span className="flex items-center gap-1.5">
-                <span aria-hidden="true" className="size-2 rounded-full bg-warn" />
-                {t("ignitionPoint")}
-              </span>
+              ignitionBarOf(loaded) !== null ? (
+                <span className="flex items-center gap-1.5">
+                  <span aria-hidden="true" className="size-2 rounded-full bg-warn" />
+                  {t("ignitionPoint")}
+                </span>
+              ) : (
+                <span>{t("ignitionLater", { time: formatEtTime(loaded.ignition.at) })}</span>
+              )
             ) : null}
           </span>
         ) : endsEarly ? (

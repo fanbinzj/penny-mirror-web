@@ -55,4 +55,13 @@ describe("barAt", () => {
     expect(barAt([300, 600], 100)).toBe(300);
     expect(barAt([], 100)).toBeNull();
   });
+
+  it("finds none for an instant after the last bar has ended, given how long a bar is", () => {
+    expect(barAt([0, 300, 600], 899, 300)).toBe(600);
+    expect(barAt([0, 300, 600], 900, 300)).toBeNull();
+    // A gap between bars keeps the bar before it.
+    expect(barAt([0, 900], 400, 300)).toBe(0);
+    expect(barAt([300, 600], 100, 300)).toBe(300);
+    expect(barAt([], 100, 300)).toBeNull();
+  });
 });

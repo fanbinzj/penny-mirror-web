@@ -82,6 +82,8 @@ const selectedTab = () => screen.getByRole("tab", { selected: true }).textConten
 const seriesOf = (type: string) => drawn.series.findLast((series) => series.type === type);
 const pointsOf = (type: string) => seriesOf(type)?.data ?? [];
 const pressed = (name: string) => screen.getByRole("button", { name }).getAttribute("aria-pressed");
+/** The 1-day chart with its ignition at another instant. */
+const dayChartIgnitedAt = (at: string): StockChart => ({ ...(DAY_CHART as Extract<StockChart, { intraday: true }>), ignition: { at } });
 
 /** Points as the API sent them before the four prices (docs/api.md §5.2): the close alone. */
 function withoutBars(chart: StockChart): StockChart {
@@ -117,6 +119,25 @@ describe("PriceChart", () => {
     // The library's logo stays off the chart: the site footer credits it.
     expect(drawn.charts[0].options).toMatchObject({ layout: { attributionLogo: false } });
     expect(fetchChart).not.toHaveBeenCalled();
+  });
+
+  it("puts an ignition the day's minute bars do not reach yet in the legend, not on the last bar (§5.2)", () => {
+    // During the day the minute bars come every 2 hours, the ignition as it happens: the last bar is 07:00–07:05.
+    const { unmount } = renderChart({ initial: dayChartIgnitedAt("2026-12-03T07:04:59-05:00") }, "2026-12-03");
+    expect(drawn.markers).toEqual([expect.objectContaining({ text: "点火 07:04" })]);
+    expect(screen.getByText("点火点")).toBeInTheDocument();
+    unmount();
+
+    renderChart({ initial: dayChartIgnitedAt("2026-12-03T07:05:00-05:00") }, "2026-12-03");
+    expect(drawn.markers).toEqual([]);
+    expect(screen.queryByText("点火点")).not.toBeInTheDocument();
+    expect(screen.getByText("点火 07:05，走势还没到那时")).toBeInTheDocument();
+  });
+
+  it("says so in English too", () => {
+    renderChart({ initial: dayChartIgnitedAt("2026-12-03T08:40:00-05:00") }, "2026-12-03", "en");
+    expect(drawn.markers).toEqual([]);
+    expect(screen.getByText("Ignited 08:40; the chart does not reach it yet")).toBeInTheDocument();
   });
 
   it("switches to a line of the closes and back, and remembers the choice for every stock page", async () => {

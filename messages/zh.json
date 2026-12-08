@@ -309,6 +309,7 @@
       "previousClose": "昨收 {price}",
       "ignitionPoint": "点火点",
       "ignitionMarker": "点火 {time}",
+      "ignitionLater": "点火 {time}，走势还没到那时",
       "summary": "{symbol} {range}走势：从 {from} 到 {to}，最高 {high}，最低 {low}",
       "loading": "加载中…",
       "empty": "这段时间没有价格数据。",

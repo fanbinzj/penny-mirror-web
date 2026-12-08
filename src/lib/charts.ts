@@ -73,8 +73,13 @@ export function hasBars(points: readonly Partial<BarPrices>[]): boolean {
   return points.every((point) => [point.open, point.high, point.low, point.close].every(Number.isFinite));
 }
 
-/** The bar an instant falls in: the last of `times` (ascending) at or before it, else the first. */
-export function barAt(times: readonly number[], at: number): number | null {
+/**
+ * The bar an instant falls in: the last of `times` (ascending) at or before it, else the first. Given how
+ * long a bar is, an instant after the last bar has ended falls in none: null.
+ */
+export function barAt(times: readonly number[], at: number, length = Infinity): number | null {
+  const last = times.at(-1);
+  if (last !== undefined && at >= last + length) return null;
   let bar: number | null = times[0] ?? null;
   for (const time of times) {
     if (time > at) break;

@@ -309,6 +309,7 @@
       "previousClose": "Prev. close {price}",
       "ignitionPoint": "Ignition",
       "ignitionMarker": "Ignited {time}",
+      "ignitionLater": "Ignited {time}; the chart does not reach it yet",
       "summary": "{symbol}, {range}: from {from} to {to}, high {high}, low {low}",
       "loading": "Loading…",
       "empty": "No prices for this period.",
