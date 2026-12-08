@@ -163,14 +163,15 @@ export interface HomeData {
 /** Who the company is and its key numbers: the API's stock fields, less the quote and the history. */
 export type StockProfile = Omit<v1.StockResponse, "quote" | "ignition" | "formerSymbols" | "corporateActions" | "peers">;
 
-/** The latest trading day's quote: the API's, plus which price leads (added by the site). */
-export interface StockQuote extends v1.StockQuote {
+/** The latest day's quote: the API's, plus the extended-hours price shown next to the headline one (added by the site). */
+export interface StockQuote extends Omit<v1.StockQuote, "priceKind"> {
+  /** The session the headline price is from; null for a kind this site does not know yet, which the page leaves unsaid. */
+  priceKind: v1.PriceKind | null;
   /**
-   * The headline price. The API only has the close; the sample data also runs the day live, leading
-   * with the pre-market price before the open and the running price during the session.
+   * The extended-hours price shown next to it: the after-hours price after the close, and in the sample
+   * data, which plays a live feed, the pre-market price during the session too (the API has no last
+   * pre-market price).
    */
-  priceKind: "pre" | "regular" | "close";
-  /** The extended-hours price shown next to it: the pre-market price during the session, the after-hours price after it. */
   extended: { session: "pre" | "post"; price: number; changePct: number | null } | null;
 }
 

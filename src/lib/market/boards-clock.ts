@@ -21,7 +21,11 @@ export function boardsPhase(
 
 /** When the data is as of: "10:27", or "12/3 20:00" when that is not today in New York. */
 export function formatAsOf(iso: string, now: Date): string {
-  const time = formatEtTime(iso);
+  return formatEtTimeOn(iso, etDateOf(now));
+}
+
+/** A New York time, "10:27" on `day` (a New York date) and "12/3 20:00" on another. */
+export function formatEtTimeOn(iso: string, day: string): string {
   const date = etDateOf(iso);
-  return date === etDateOf(now) ? time : `${formatMonthDay(date)} ${time}`;
+  return date === day ? formatEtTime(iso) : `${formatMonthDay(date)} ${formatEtTime(iso)}`;
 }

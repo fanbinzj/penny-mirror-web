@@ -124,11 +124,11 @@ export type ListingPrecision = "day" | "year" | "notLaterThan" | "unknown";
  * 400 for a malformed one (the API checks the site's own TICKER_PATTERN), 404 when nothing matches.
  *
  * The share basis: prices and volumes in `quote`, `week52`, `avgVolume30d`, `sharesOutstanding` and the
- * chart (§5.2) count shares as they stood on the stock's latest trading day (`quote.tradeDate`). A split
- * that takes effect after that day is left out, even when the database has already applied it, so until
- * it takes effect the page shows the prices actually traded, as the boards do; once the bars of its day
- * arrive, the whole history moves to the new shares. Changes, turnover, relative volume and market cap
- * do not depend on it.
+ * chart (§5.2) count shares as they stood on the stock's latest day (`quote.tradeDate`, see StockQuote).
+ * A split that takes effect after that day is left out, even when the database has already applied it,
+ * so until it takes effect the page shows the prices actually traded, as the boards do; once its day is
+ * the latest day, the whole history moves to the new shares. Changes, turnover, relative volume and
+ * market cap do not depend on it.
  */
 export interface StockResponse {
   symbol: string;
@@ -157,9 +157,13 @@ export interface StockResponse {
   float: number | null;
   shortInterestPct: number | null;
   institutionalPct: number | null;
-  /** The latest trading day's numbers; null for a stock that has never been in the penny universe. */
+  /** The latest day's numbers (see StockQuote); null for a stock that has never been in the penny universe. */
   quote: StockQuote | null;
-  /** The latest day's first confirmed ignition, in any session. */
+  /**
+   * The first confirmed ignition on the day of the stock's last daily bar, in any session. During the
+   * day, until today's daily bar arrives at night, that is a day before the quote's: today's ignition is
+   * only on the 1d chart (§5.2), since its kind and stage take the whole session to judge.
+   */
   ignition: StockIgnition | null;
   /** Symbols used before, newest first. */
   formerSymbols: string[];
@@ -184,27 +188,47 @@ export interface StockPeer {
   changePct: number | null;
 }
 
-/** The latest trading day, after the close (version 1 has no intraday prices), on that day's share basis (see StockResponse). */
+/** The session the headline price is from (§5.1): pre-market, the regular session, or after the regular session ended. */
+export type PriceKind = "pre" | "regular" | "close";
+
+/**
+ * The stock's latest day (§5.1), on that day's share basis (see StockResponse). Since 2026-12-08 that is
+ * today for a stock with today's minute bars whose daily bar has not arrived, as one on today's board is
+ * from the morning until the night: the numbers so far, from the minute bars in the database, the last
+ * 15 minutes left out (the bars come in every 2 hours, so they are usually older). Otherwise it is the
+ * day of the stock's last daily bar, after its close.
+ */
 export interface StockQuote {
   tradeDate: TradeDate;
-  /** The close. */
+  /** Since 2026-12-08; an older API leaves it out, its quotes all being from daily bars (`close`). */
+  priceKind: PriceKind;
+  /**
+   * The latest trade (the last minute bar's close) for `pre` and `regular`; the close for `close`, which
+   * from minute bars is the regular session's last minute bar's, a little off the official one.
+   */
   price: number;
+  /** The previous trading day's close. */
   previousClose: number | null;
   change: number | null;
   changePct: number | null;
-  /** Regular session (09:30–16:00); null on a day without trades. */
+  /** The regular session (09:30–16:00) so far; null on a day without trades, and before the open. */
   open: number | null;
   high: number | null;
   low: number | null;
-  /** Nasdaq's whole-day volume, extended hours included; null until Nasdaq publishes it. */
+  /**
+   * Nasdaq's whole-day volume, extended hours included; null until Nasdaq publishes it. From minute bars,
+   * IB's volume so far, extended hours included, which is a little less.
+   */
   volume: number | null;
-  /** Volume × the day's average price from minute bars; null without minute bars. */
+  /** Volume × the day's average price from minute bars (each bar's volume × its vwap, summed); null without minute bars. */
   turnover: number | null;
-  /** Volume ÷ the previous 30 trading days' average. */
+  /** Volume ÷ the previous 30 trading days' average; null from minute bars, as part of a day does not compare with whole days. */
   relativeVolume: number | null;
+  /** So far, from minute bars. */
   preMarket: { high: number | null; low: number | null; volume: number | null } | null;
-  /** Null when nothing traded after hours. */
+  /** Null when nothing traded after hours. So far, from minute bars. */
   afterHours: { price: number; changePct: number | null; high: number | null; low: number | null; volume: number | null } | null;
+  /** From minute bars, the end of the last minute bar used: at least 15 minutes ago. */
   asOf: IsoInstant;
 }
 
@@ -350,7 +374,9 @@ export interface NewsDetailResponse {
 
 /**
  * GET /api/v1/stocks/{symbol}/chart?range=1d|5d|1m|6m|1y|all (§5.2). Continuous prices on the share
- * basis of the stock's latest trading day, as on the stock page (see StockResponse).
+ * basis of the stock's latest day, as on the stock page (see StockResponse). The latest day is the
+ * quote's (StockQuote): during the day, today for a stock on today's board (since 2026-12-08), so the 1d
+ * and 5d charts have today's points so far, the last at least 15 minutes old, as is the ignition.
  * Without `range` the chart is 1d; any other value is a 400. Minute bars exist only for stocks and
  * days the board watched; without them `points` is empty.
  */
@@ -358,7 +384,7 @@ export type StockChartResponse =
   | {
       range: "1d" | "5d";
       intraday: true;
-      /** The 1d chart's reference line; null for 5d. */
+      /** The 1d chart's reference line, the close of the trading day before the latest day; null for 5d. */
       previousClose: number | null;
       points: IntradayPoint[];
       /** The 1d chart's ignition; null for 5d. */

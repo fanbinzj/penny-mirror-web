@@ -4,7 +4,17 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { stockDetailFromApi } from "@/lib/api/from-api";
 import { mockStockComments, mockStockDetail, mockStockSocial } from "@/lib/api/mock/stock";
 import { FEATURES, type Features } from "@/lib/features";
-import { DAY_CHART, EMPTY_DAY_CHART_RESPONSE, NEWS, STOCK, STOCK_WITHOUT_MINUTE_BARS } from "@/test/api-v1-examples";
+import type { StockResponse } from "@/lib/api/v1";
+import {
+  DAY_CHART,
+  EMPTY_DAY_CHART_RESPONSE,
+  NEWS,
+  STOCK,
+  STOCK_BEFORE_THE_OPEN,
+  STOCK_DURING_THE_DAY,
+  STOCK_IN_THE_EVENING,
+  STOCK_WITHOUT_MINUTE_BARS,
+} from "@/test/api-v1-examples";
 import { renderWithProviders } from "@/test/render";
 import { StockView } from "./stock-view";
 
@@ -53,7 +63,7 @@ describe("StockView", () => {
       expect(screen.getByText(tag)).toBeInTheDocument();
     }
     expect(screen.getByText("+0.90 (+57.3%)").previousElementSibling).toHaveTextContent("$2.47");
-    expect(screen.getByText(/盘前 \$1\.92/)).toHaveTextContent("盘前 $1.92 +22.3% · 美东 10:27 · 延迟 15 分钟 · 示例数据");
+    expect(screen.getByText(/盘前 \$1\.92/)).toHaveTextContent(/^盘中价 · 盘前 \$1\.92 \+22\.3% · 美东 10:27 · 延迟 15 分钟 · 示例数据$/);
     const crumbs = within(screen.getByRole("navigation", { name: "位置" }));
     expect(crumbs.getByRole("link", { name: "异动榜" })).toHaveAttribute("href", "/movers");
   });
@@ -261,6 +271,50 @@ describe("StockView", () => {
     const quote = section("价格走势");
     expect(quote.getByText("成交额").nextElementSibling).toHaveTextContent("—");
     expect(quote.getByText("成交量").nextElementSibling).toHaveTextContent("6120万");
+  });
+
+  describe("the API's day so far, during the day (§5.1)", () => {
+    function renderApiStock(stock: StockResponse, at: string, locale: "zh" | "en" = "zh") {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date(at));
+      const now = new Date();
+      const social = mockStockSocial("KRVX", locale, now);
+      const detail = stockDetailFromApi(stock, DAY_CHART, { generatedAt: now.getTime(), fallbackTradeDate: "2026-12-03", social, locale });
+      renderWithProviders(<StockView detail={detail} />, { locale });
+    }
+    const asOf = (label: RegExp) => screen.getByText(label);
+    const quoteValue = (term: string) => section("价格走势").getByText(term).nextElementSibling;
+
+    it("leads with the pre-market price before the open, the regular session's prices not there yet", () => {
+      renderApiStock(STOCK_BEFORE_THE_OPEN, "2026-12-04T14:00:00Z"); // 09:00 ET
+      expect(asOf(/截至美东/)).toHaveTextContent(/^盘前价 · 截至美东 08:45$/);
+      expect(screen.getByText("+0.15 (+6.1%)").previousElementSibling).toHaveTextContent("$2.62");
+      expect(quoteValue("开盘")).toHaveTextContent("—");
+      expect(quoteValue("成交量")).toHaveTextContent("190万");
+    });
+
+    it("leads with the intraday price as of its last minute bar, with the day before's ignition dated", () => {
+      renderApiStock(STOCK_DURING_THE_DAY, "2026-12-04T15:45:00Z"); // 10:45 ET
+      expect(asOf(/截至美东/)).toHaveTextContent(/^盘中价 · 截至美东 10:30$/);
+      expect(screen.getByText("+0.34 (+13.8%)").previousElementSibling).toHaveTextContent("$2.81");
+      expect(screen.getByText("点火 12/3 06:56 · 走弱")).toBeInTheDocument();
+      expect(quoteValue("开盘")).toHaveTextContent("$2.60");
+      // Part of a day's volume does not compare with whole days'.
+      expect(quoteValue("量比")).toHaveTextContent("—");
+    });
+
+    it("leads with the close and the after-hours price in the evening, until the daily bar arrives", () => {
+      renderApiStock(STOCK_IN_THE_EVENING, "2026-12-05T01:00:00Z"); // 20:00 ET
+      expect(asOf(/截至美东/)).toHaveTextContent(/^收盘价 · 盘后 \$2\.36 \+2\.6% · 截至美东 19:30$/);
+      expect(screen.getByText("点火 12/3 06:56 · 走弱")).toBeInTheDocument();
+      expect(quoteValue("量比")).toHaveTextContent("—");
+    });
+
+    it("says the same in English", () => {
+      renderApiStock(STOCK_DURING_THE_DAY, "2026-12-04T15:45:00Z", "en");
+      expect(asOf(/As of/)).toHaveTextContent(/^Intraday · As of 10:30 ET$/);
+      expect(screen.getByText("Ignited 12/3 06:56 · Fading")).toBeInTheDocument();
+    });
   });
 
   it("makes a page for any ticker, in English too", () => {

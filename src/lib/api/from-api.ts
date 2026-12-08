@@ -6,17 +6,32 @@ import type { Locale } from "@/i18n/routing";
 import { decodeEntities } from "@/lib/entities";
 import { filingItem } from "@/lib/filings";
 import { TRADING_SESSIONS } from "@/lib/market/session";
-import type { MoversDay, NewsDetail, StockChart, StockDetail, StockNewsItem } from "./types";
+import type { MoversDay, NewsDetail, StockChart, StockDetail, StockNewsItem, StockQuote } from "./types";
 import type * as v1 from "./v1";
 
 const STAGES = ["gapOpen", "continuing", "platform", "weakening", "secondWave", "notIgnited"] as const satisfies readonly v1.MoverStage[];
 const IGNITION_KINDS = ["news", "breakout", "gap"] as const satisfies readonly v1.IgnitionKind[];
 const MARKS = ["brokeDown", "gapped", "lowActivity"] as const satisfies readonly v1.MoverMark[];
 const ACTION_KINDS = ["reverseSplit", "split", "symbolChange", "rename"] as const satisfies readonly v1.CorporateAction["kind"][];
+const PRICE_KINDS = ["pre", "regular", "close"] as const satisfies readonly v1.PriceKind[];
 
 /** The value if the pages know it, otherwise null. */
 function known<T extends string>(values: readonly T[], value: unknown): T | null {
   return typeof value === "string" && (values as readonly string[]).includes(value) ? (value as T) : null;
+}
+
+/**
+ * The quote, with the after-hours price beside a close. During the day it is today's so far (§5.1, since
+ * 2026-12-08); an API from before then leaves `priceKind` out, its quotes all being from daily bars.
+ */
+function stockQuote(quote: v1.StockQuote): StockQuote {
+  const priceKind = quote.priceKind === undefined ? "close" : known(PRICE_KINDS, quote.priceKind);
+  const { afterHours } = quote;
+  return {
+    ...quote,
+    priceKind,
+    extended: priceKind === "close" && afterHours ? { session: "post", price: afterHours.price, changePct: afterHours.changePct } : null,
+  };
 }
 
 /** A board row; the English pages show the news in English (`newsEn`). */
@@ -76,13 +91,7 @@ export function stockDetailFromApi(
     generatedAt,
     tradeDate: quote?.tradeDate ?? fallbackTradeDate,
     profile,
-    quote: quote
-      ? {
-          ...quote,
-          priceKind: "close",
-          extended: quote.afterHours ? { session: "post", price: quote.afterHours.price, changePct: quote.afterHours.changePct } : null,
-        }
-      : null,
+    quote: quote ? stockQuote(quote) : null,
     ignition: ignition ? { ...ignition, kind: known(IGNITION_KINDS, ignition.kind), stage: known(STAGES, ignition.stage) } : null,
     formerSymbols: formerSymbols ?? [],
     corporateActions: (corporateActions ?? []).filter((action) => known(ACTION_KINDS, action.kind) !== null),

@@ -4,9 +4,8 @@ import { Badge } from "@/components/ui/badge";
 import { Link } from "@/i18n/navigation";
 import type { CorporateAction, StockDetail } from "@/lib/api/types";
 import { formatMonthDay, formatPrice, formatSignedPercent, formatSignedPrice } from "@/lib/format";
-import { formatAsOf } from "@/lib/market/boards-clock";
+import { formatAsOf, formatEtTimeOn } from "@/lib/market/boards-clock";
 import { addDays } from "@/lib/market/calendar";
-import { formatEtTime } from "@/lib/market/session";
 import { cn } from "@/lib/utils";
 import { StockActions } from "./stock-actions";
 
@@ -17,7 +16,11 @@ const LOW_FLOAT = 5_000_000;
 
 type SplitAction = Extract<CorporateAction, { sharesBefore: number }>;
 
-/** Breadcrumb, who the company is, its risk tags, and the delayed price (or, from the API, the latest close). */
+/**
+ * Breadcrumb, who the company is, its risk tags, and the delayed price, with the session it is from and
+ * what time it is as of: from the API, during the day, today's so far (an intraday or pre-market price),
+ * otherwise the latest close.
+ */
 export function StockHeader({ detail, watchlist }: { detail: StockDetail; watchlist: boolean }) {
   const t = useTranslations("Stock");
   const nav = useTranslations("Nav");
@@ -28,13 +31,13 @@ export function StockHeader({ detail, watchlist }: { detail: StockDetail; watchl
   const split = corporateActions.find(
     (action): action is SplitAction => action.kind === "reverseSplit" && action.date >= addDays(tradeDate, -RECENT_SPLIT_DAYS),
   );
+  // The API's ignition stays the day before's during the day, until today's daily bar arrives: one from another day than the quote's says which.
+  const ignitionTime = ignition ? formatEtTimeOn(ignition.at, tradeDate) : "";
   const tags = [
     ignition && {
       key: "ignition",
       tone: STAGE_TONE.continuing,
-      text: ignition.stage
-        ? t("tags.ignition", { time: formatEtTime(ignition.at), stage: stages(ignition.stage) })
-        : t("tags.ignitionAt", { time: formatEtTime(ignition.at) }),
+      text: ignition.stage ? t("tags.ignition", { time: ignitionTime, stage: stages(ignition.stage) }) : t("tags.ignitionAt", { time: ignitionTime }),
     },
     split && {
       key: "split",
@@ -107,7 +110,7 @@ export function StockHeader({ detail, watchlist }: { detail: StockDetail; watchl
               {move ? <span className={cn("text-lg font-semibold", rising ? "text-up" : "text-down")}>{move}</span> : null}
             </div>
             <span className="text-right text-[13px] text-muted-foreground">
-              {quote.priceKind !== "regular" ? `${t(`priceKind.${quote.priceKind}`)} · ` : null}
+              {quote.priceKind ? `${t(`priceKind.${quote.priceKind}`)} · ` : null}
               {extended ? (
                 <>
                   {`${t(`extendedSession.${extended.session}`)} ${formatPrice(extended.price)}`}

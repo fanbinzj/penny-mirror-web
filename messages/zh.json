@@ -269,7 +269,7 @@
     },
     "priceKind": {
       "pre": "盘前价",
-      "regular": "盘中",
+      "regular": "盘中价",
       "close": "收盘价"
     },
     "extendedSession": {

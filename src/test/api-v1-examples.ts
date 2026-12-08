@@ -50,6 +50,7 @@ export const MOVERS: MoversResponse = {
 
 export const QUOTE: StockQuote = {
   tradeDate: "2026-12-03",
+  priceKind: "close",
   price: 2.47,
   previousClose: 1.57,
   change: 0.9,
@@ -184,6 +185,67 @@ export const FIVE_DAY_CHART_ENDING_EARLY: StockChartResponse = {
     { time: "2026-12-03T19:30:00-05:00", open: 2.7, high: 2.75, low: 2.66, close: 2.71, price: 2.71, volume: 310000 },
   ],
   ignition: null,
+};
+
+/**
+ * KRVX on its board again the next day, 12/4, at 10:45 ET (§5.1, since 2026-12-08): the day so far, from
+ * the minute bars in the database up to 10:30, without a relative volume. The ignition stays 12/3's
+ * until 12/4's daily bar arrives at night.
+ */
+export const STOCK_DURING_THE_DAY: StockResponse = {
+  ...STOCK,
+  quote: {
+    tradeDate: "2026-12-04",
+    priceKind: "regular",
+    price: 2.81,
+    previousClose: 2.47,
+    change: 0.34,
+    changePct: 13.8,
+    open: 2.6,
+    high: 2.95,
+    low: 2.55,
+    volume: 8400000,
+    turnover: 23100000,
+    relativeVolume: null,
+    preMarket: { high: 2.75, low: 2.4, volume: 1900000 },
+    afterHours: null,
+    asOf: "2026-12-04T10:30:00-05:00",
+  },
+};
+
+/** The same morning before the open: the pre-market price leads, and the regular session has no prices yet. */
+export const STOCK_BEFORE_THE_OPEN: StockResponse = {
+  ...STOCK_DURING_THE_DAY,
+  quote: {
+    ...STOCK_DURING_THE_DAY.quote!,
+    priceKind: "pre",
+    price: 2.62,
+    change: 0.15,
+    changePct: 6.1,
+    open: null,
+    high: null,
+    low: null,
+    volume: 1900000,
+    turnover: 4800000,
+    asOf: "2026-12-04T08:45:00-05:00",
+  },
+};
+
+/** That evening, before 12/4's daily bar arrives: the regular session's last minute bar's close, and the after-hours price so far. */
+export const STOCK_IN_THE_EVENING: StockResponse = {
+  ...STOCK_DURING_THE_DAY,
+  quote: {
+    ...STOCK_DURING_THE_DAY.quote!,
+    priceKind: "close",
+    price: 2.3,
+    change: -0.17,
+    changePct: -6.9,
+    low: 2.2,
+    volume: 29800000,
+    turnover: 71000000,
+    afterHours: { price: 2.36, changePct: 2.6, high: 2.4, low: 2.28, volume: 900000 },
+    asOf: "2026-12-04T19:30:00-05:00",
+  },
 };
 
 /** Its 1-month chart: daily bars, which arrive the same night (§7), so the latest day is there. */

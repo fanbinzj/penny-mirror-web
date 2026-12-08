@@ -11,6 +11,9 @@ import {
   NEWS_DETAIL,
   QUOTE,
   STOCK,
+  STOCK_BEFORE_THE_OPEN,
+  STOCK_DURING_THE_DAY,
+  STOCK_IN_THE_EVENING,
   STOCK_WITHOUT_MINUTE_BARS,
 } from "@/test/api-v1-examples";
 import { EMPTY_DAY_CHART, moversDayFromApi, newsDetailFromApi, stockDetailFromApi } from "./from-api";
@@ -112,6 +115,26 @@ describe("stockDetailFromApi", () => {
   it("has no extended price on a day without after-hours trades", () => {
     const detail = stockDetailFromApi({ ...STOCK, quote: { ...QUOTE, afterHours: null } }, DAY_CHART, context);
     expect(detail.quote).toMatchObject({ priceKind: "close", extended: null });
+  });
+
+  it("shows the day so far during the day: the pre-market price, the intraday price, then the close (§5.1)", () => {
+    const quoteOf = (stock: StockResponse) => stockDetailFromApi(stock, DAY_CHART, context);
+    const morning = quoteOf(STOCK_BEFORE_THE_OPEN);
+    expect(morning.tradeDate).toBe("2026-12-04");
+    expect(morning.quote).toEqual({ ...STOCK_BEFORE_THE_OPEN.quote, priceKind: "pre", extended: null });
+    expect(quoteOf(STOCK_DURING_THE_DAY).quote).toMatchObject({ priceKind: "regular", price: 2.81, relativeVolume: null, extended: null });
+    // From the minute bars too after the close, until the day's daily bar arrives; the after-hours price sits beside it.
+    expect(quoteOf(STOCK_IN_THE_EVENING).quote).toMatchObject({ priceKind: "close", price: 2.3, extended: { session: "post", price: 2.36, changePct: 2.6 } });
+    // Until then the ignition is the day before's.
+    expect(quoteOf(STOCK_IN_THE_EVENING).ignition?.at).toBe("2026-12-03T06:56:00-05:00");
+  });
+
+  it("takes an API from before priceKind to give closes, and leaves a kind the site does not know unsaid", () => {
+    const older = structuredClone(STOCK);
+    delete (older.quote as Partial<typeof QUOTE>).priceKind;
+    expect(stockDetailFromApi(older, DAY_CHART, context).quote).toMatchObject({ priceKind: "close", extended: { session: "post", price: 2.71 } });
+    const later = { ...STOCK, quote: { ...QUOTE, priceKind: "auction" } } as unknown as StockResponse;
+    expect(stockDetailFromApi(later, DAY_CHART, context).quote).toMatchObject({ priceKind: null, price: 2.47, extended: null });
   });
   it("lists the news with Chinese titles, or English ones on the English pages, and leaves it out when the API had none to give", () => {
     expect(stockDetailFromApi(STOCK, DAY_CHART, { ...context, news: NEWS }).news?.map((item) => [item.title, item.form, item.source])).toEqual([

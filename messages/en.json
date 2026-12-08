@@ -269,7 +269,7 @@
     },
     "priceKind": {
       "pre": "Pre-market",
-      "regular": "Live",
+      "regular": "Intraday",
       "close": "At close"
     },
     "extendedSession": {
