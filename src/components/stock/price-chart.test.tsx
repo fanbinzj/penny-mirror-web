@@ -10,7 +10,7 @@ import { PriceChart } from "./price-chart";
 // The library draws on a canvas, which jsdom lacks: a stand-in records what the component hands it.
 // The end-to-end tests cover the drawing in a real browser.
 const drawn = vi.hoisted(() => ({
-  charts: [] as { options: Record<string, unknown>; removed: boolean }[],
+  charts: [] as { options: Record<string, unknown>; applied: Record<string, unknown>[]; removed: boolean }[],
   series: [] as { type: string; data: unknown[]; api: object }[],
   crosshair: null as ((event: { time?: unknown; seriesData: Map<object, unknown> }) => void) | null,
   markers: [] as unknown[],
@@ -38,11 +38,13 @@ vi.mock("lightweight-charts", () => {
     CrosshairMode: { Normal: 0, Magnet: 1 },
     LineStyle: { Dashed: 2 },
     createChart: (_container: HTMLElement, options: Record<string, unknown>) => {
-      const chart = { options, removed: false };
+      const chart = { options, applied: [] as Record<string, unknown>[], removed: false };
       drawn.charts.push(chart);
       return {
         addSeries,
-        applyOptions: vi.fn(),
+        applyOptions: (applied: Record<string, unknown>) => {
+          chart.applied.push(applied);
+        },
         priceScale: () => ({ applyOptions: vi.fn() }),
         timeScale: () => ({ fitContent: vi.fn() }),
         subscribeCrosshairMove: (handler: typeof drawn.crosshair) => {
@@ -119,6 +121,14 @@ describe("PriceChart", () => {
     // The library's logo stays off the chart: the site footer credits it.
     expect(drawn.charts[0].options).toMatchObject({ layout: { attributionLogo: false } });
     expect(fetchChart).not.toHaveBeenCalled();
+  });
+
+  it("leaves the price axis unlabelled below 0, where the room kept for the volume can reach on a wide range", () => {
+    renderChart({ initial: DAY_CHART }, "2026-12-03");
+    const localization = drawn.charts[0].applied.findLast((options) => options.localization)?.localization as {
+      tickmarksPriceFormatter: (prices: number[]) => string[];
+    };
+    expect(localization.tickmarksPriceFormatter([-0.2, 5.551115123125783e-17, 0.2])).toEqual(["", "0.00", "0.20"]);
   });
 
   it("puts an ignition the day's minute bars do not reach yet in the legend, not on the last bar (§5.2)", () => {

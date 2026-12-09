@@ -73,6 +73,24 @@ export function hasBars(points: readonly Partial<BarPrices>[]): boolean {
   return points.every((point) => [point.open, point.high, point.low, point.close].every(Number.isFinite));
 }
 
+/** How far from 0 a price can be and still be 0: an axis's tick at 0 can come out a hair off it. */
+const NOISE = 1e-9;
+
+/** A price on the stock chart's axis or crosshair: four decimals only for a sub-dime stock, and 0 as 0.00. */
+export function chartPriceText(price: number): string {
+  const value = Math.abs(price) < NOISE ? 0 : price;
+  return value.toFixed(value !== 0 && Math.abs(value) < 0.1 ? 4 : 2);
+}
+
+/**
+ * The stock chart's price axis. Under the lowest price the axis runs on through the room kept for the
+ * volume, and on a wide range (a stock that ran up or fell several times over) that room reaches below 0,
+ * where no price can be: those ticks go unlabelled.
+ */
+export function chartTickTexts(prices: readonly number[]): string[] {
+  return prices.map((price) => (price <= -NOISE ? "" : chartPriceText(price)));
+}
+
 /**
  * The bar an instant falls in: the last of `times` (ascending) at or before it, else the first. Given how
  * long a bar is, an instant after the last bar has ended falls in none: null.

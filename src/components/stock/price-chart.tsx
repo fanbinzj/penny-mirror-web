@@ -27,7 +27,7 @@ import { LANGUAGE_TAGS } from "@/i18n/routing";
 import { fetchStockChart } from "@/lib/api/client";
 import { STOCK_RANGES, type BarPrices, type StockChart, type StockRange } from "@/lib/api/types";
 import { CHART_KINDS, chartKindOf, chartKindStore, type ChartKind } from "@/lib/chart-kind";
-import { barAt, chartSeconds, hasBars } from "@/lib/charts";
+import { barAt, chartPriceText, chartSeconds, chartTickTexts, hasBars } from "@/lib/charts";
 import { formatCompactNumber, formatMonthDay, formatPrice } from "@/lib/format";
 import { etWallClock, formatEtTime } from "@/lib/market/session";
 import { cn } from "@/lib/utils";
@@ -97,9 +97,6 @@ function formatChartTime(seconds: number, chart: StockChart): string {
   if (!chart.intraday) return date;
   return chart.range === "1d" ? clock : `${pad(d.getUTCMonth() + 1)}/${pad(d.getUTCDate())} ${clock}`;
 }
-
-/** Axis and crosshair prices: four decimals only for a sub-dime stock (the axis also shows 0 on a wide range). */
-const priceText = (price: number) => price.toFixed(price !== 0 && Math.abs(price) < 0.1 ? 4 : 2);
 
 /** The range tabs and the chart-type switch look alike. */
 const optionClass = (selected: boolean) =>
@@ -222,7 +219,8 @@ export function PriceChart({
       timeScale: { timeVisible: chart.intraday },
       localization: {
         locale: LANGUAGE_TAGS[locale],
-        priceFormatter: priceText,
+        priceFormatter: chartPriceText,
+        tickmarksPriceFormatter: chartTickTexts,
         timeFormatter: (time: Time) => formatChartTime(time as number, chart),
       },
     });
@@ -356,7 +354,7 @@ export function PriceChart({
           <p aria-hidden="true" className="pointer-events-none absolute top-0 left-0 flex flex-wrap gap-x-3 text-[11px] leading-4 text-muted-foreground tabular-nums">
             {readout.map(([key, value]) => (
               <span key={key}>
-                {t(`readout.${key}`)} <span className="text-foreground">{priceText(value)}</span>
+                {t(`readout.${key}`)} <span className="text-foreground">{chartPriceText(value)}</span>
               </span>
             ))}
             {hovered.volume !== null ? (

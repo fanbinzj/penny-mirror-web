@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { barAt, chartSeconds, equityCurveGeometry, pricePathGeometry, sparklinePoints } from "./charts";
+import { barAt, chartPriceText, chartSeconds, chartTickTexts, equityCurveGeometry, pricePathGeometry, sparklinePoints } from "./charts";
 
 describe("sparklinePoints", () => {
   it("spreads values across the box with 2px clear at top and bottom", () => {
@@ -63,5 +63,30 @@ describe("barAt", () => {
     expect(barAt([0, 900], 400, 300)).toBe(0);
     expect(barAt([300, 600], 100, 300)).toBe(300);
     expect(barAt([], 100, 300)).toBeNull();
+  });
+});
+
+describe("chartPriceText", () => {
+  it("gives a sub-dime price four decimals, others two", () => {
+    expect(chartPriceText(1.16)).toBe("1.16");
+    expect(chartPriceText(0.4)).toBe("0.40");
+    expect(chartPriceText(0.0823)).toBe("0.0823");
+    expect(chartPriceText(-0.2)).toBe("-0.20");
+  });
+
+  it("writes 0 as 0.00, also when an axis's tick at 0 comes out a hair off it", () => {
+    expect(chartPriceText(0)).toBe("0.00");
+    expect(chartPriceText(5.551115123125783e-17)).toBe("0.00");
+    expect(chartPriceText(-5.551115123125783e-17)).toBe("0.00");
+  });
+});
+
+describe("chartTickTexts", () => {
+  it("leaves the ticks below 0 unlabelled: no price can be there", () => {
+    expect(chartTickTexts([-0.4, -0.2, -5.551115123125783e-17, 0.2, 0.4, 1.4])).toEqual(["", "", "0.00", "0.20", "0.40", "1.40"]);
+  });
+
+  it("labels the ticks of a sub-dime stock with four decimals", () => {
+    expect(chartTickTexts([0.0002, 0.0004])).toEqual(["0.0002", "0.0004"]);
   });
 });
